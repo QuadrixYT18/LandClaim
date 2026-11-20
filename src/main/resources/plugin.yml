@@ -1,0 +1,56 @@
+name: LandClaim
+version: "${version}"
+main: de.quadrixyt.landclaim.LandClaimPlugin
+api-version: "26.3"
+description: Chunk-based land claims with protection, audit log and rollback
+authors: [QuadrixYT]
+folia-supported: false
+softdepend: [LuckPerms]
+libraries:
+  - org.jetbrains.kotlin:kotlin-stdlib:${kotlinVersion}
+  - org.jetbrains.kotlin:kotlin-reflect:${kotlinVersion}
+  - org.mariadb.jdbc:mariadb-java-client:${mariadbVersion}
+permissions:
+  landclaim.use:
+    description: Use /claim and /unclaim
+    default: true
+  landclaim.rollback:
+    description: Roll back changes inside own lands
+    default: true
+  landclaim.limit.lands.unlimited:
+    description: No limit for the number of lands
+    default: false
+  landclaim.limit.chunks.unlimited:
+    description: No limit for the number of chunks
+    default: false
+  landclaim.admin:
+    description: Administration commands
+    default: op
+  landclaim.admin.bypass:
+    description: Bypass land protection (toggle with /claim admin bypass)
+    default: op
+  landclaim.admin.limits:
+    description: Ignore land and chunk limits
+    default: false
+  landclaim.admin.manage:
+    description: Manage members, flags and settings of every land
+    default: op
+  landclaim.admin.rollback:
+    description: Roll back and inspect anywhere
+    default: op
+  landclaim.admin.lockdown:
+    description: Join while claims could not be loaded
+    default: op
+  landclaim.admin.update:
+    description: Receive update notifications
+    default: op
+  landclaim.admin.*:
+    description: All administrator permissions
+    default: op
+    children:
+      landclaim.admin: true
+      landclaim.admin.bypass: true
+      landclaim.admin.manage: true
+      landclaim.admin.rollback: true
+      landclaim.admin.lockdown: true
+      landclaim.admin.update: true
