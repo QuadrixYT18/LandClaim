@@ -128,8 +128,11 @@ class ProtectionEngine(
 
     /** Whether [player] may be inside [land] (DENY_VISITOR_ENTRY). Members, admins and bypassing players always may. */
     fun mayEnter(player: Player, land: Land?): Boolean {
-        if (land == null || !land.setting(de.quadrixyt.landclaim.model.LandSetting.DENY_VISITOR_ENTRY)) return true
-        if (land.role(player.uniqueId) != de.quadrixyt.landclaim.model.LandRole.VISITOR) return true
+        if (land == null) return true
+        val banned = player.uniqueId in land.bans
+        val closed = land.setting(de.quadrixyt.landclaim.model.LandSetting.DENY_VISITOR_ENTRY) &&
+            land.role(player.uniqueId) == de.quadrixyt.landclaim.model.LandRole.VISITOR
+        if (!banned && !closed) return true
         return isBypassing(player) || player.hasPermission(config().admin.managePermission)
     }
 

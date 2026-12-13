@@ -23,7 +23,7 @@ class LandSplitService(private val connectivity: LandConnectivityService) {
         require(remaining.isNotEmpty()) { "A split needs remaining chunks" }
         val components = connectivity.components(remaining)
         val keeperComponent = components.firstOrNull { land.anchor in it } ?: components.first()
-        val keeper = land.copy(chunks = keeperComponent, anchor = anchorFor(keeperComponent, land.anchor))
+        val keeper = land.copy(chunks = keeperComponent, anchor = anchorFor(keeperComponent, land.anchor)).let { it.copy(home = it.validHome()) }
         if (components.size == 1) return SplitPlan(keeper, emptyList())
 
         val inherit = land.setting(LandSetting.INHERIT_MEMBERS_ON_SPLIT)
@@ -49,6 +49,7 @@ class LandSplitService(private val connectivity: LandConnectivityService) {
                 memberPermissions = if (inherit) land.memberPermissions else emptyMap(),
                 flags = land.flags,
                 settings = land.settings,
+                bans = land.bans,
             )
         }
         return SplitPlan(keeper, created)

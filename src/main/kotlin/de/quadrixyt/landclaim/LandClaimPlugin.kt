@@ -9,9 +9,12 @@ import de.quadrixyt.landclaim.claim.LandConnectivityService
 import de.quadrixyt.landclaim.claim.LandMergeService
 import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.LandSplitService
+import de.quadrixyt.landclaim.command.BulkClaims
 import de.quadrixyt.landclaim.command.ClaimCommand
+import de.quadrixyt.landclaim.command.ClaimRules
+import de.quadrixyt.landclaim.command.LandNameArgument
+import de.quadrixyt.landclaim.command.Teleports
 import de.quadrixyt.landclaim.command.ClaimContext
-import de.quadrixyt.landclaim.command.ClaimMapRenderer
 import de.quadrixyt.landclaim.command.Confirmations
 import de.quadrixyt.landclaim.command.LandActions
 import de.quadrixyt.landclaim.command.OfflinePlayerArgument
@@ -19,7 +22,9 @@ import de.quadrixyt.landclaim.command.Replies
 import de.quadrixyt.landclaim.command.UnclaimCommand
 import de.quadrixyt.landclaim.command.UpdateService
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.gui.ClaimVisualizer
 import de.quadrixyt.landclaim.gui.LandMenus
+import de.quadrixyt.landclaim.message.LandClaimExpansion
 import de.quadrixyt.landclaim.message.Messages
 import de.quadrixyt.landclaim.permission.LandPermissionService
 import de.quadrixyt.landclaim.protection.ProtectionEngine
@@ -168,6 +173,11 @@ class LandClaimPlugin : JavaPlugin() {
         val replies = Replies(messages, logger)
         val actions = LandActions(claims, permissions, config)
         val confirmations = Confirmations(config)
+        val rules = ClaimRules(config)
+        val bulk = BulkClaims(landService, claims, limits, rules, messages, replies, config)
+        register(bulk)
+        val inspector = de.quadrixyt.landclaim.command.Inspector(landService, permissions, auditService, messages, replies, config)
+        register(inspector)
         Menus.install(this)
         val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, config)
         val context = ClaimContext(
@@ -178,7 +188,11 @@ class LandClaimPlugin : JavaPlugin() {
             actions = actions,
             engine = engine,
             menus = menus,
-            map = ClaimMapRenderer(landService, messages),
+            visualizer = ClaimVisualizer(landService, scheduler, config),
+            rules = rules,
+            bulk = bulk,
+            teleports = Teleports(server, scheduler, messages, config),
+            inspector = inspector,
             audit = auditService,
             rollback = rollbackService,
             confirmations = confirmations,
@@ -192,6 +206,7 @@ class LandClaimPlugin : JavaPlugin() {
         )
         val dispatcher = CommandDispatcher(translations)
         dispatcher.argumentTypes.register(OfflinePlayerArgument(server))
+        dispatcher.argumentTypes.register(LandNameArgument(landService))
         val commands = PaperCommands(this, dispatcher, messages.adventure)
         commands.register(ClaimCommand(context))
         commands.register(UnclaimCommand(context))
@@ -204,6 +219,9 @@ class LandClaimPlugin : JavaPlugin() {
                 }
             }
         }
+        if (server.pluginManager.getPlugin("PlaceholderAPI") != null) {
+            registerPlaceholders(landService, limits)
+        }
         auditService.start()
         rollbackService.start()
         updateService.start()
@@ -215,6 +233,15 @@ class LandClaimPlugin : JavaPlugin() {
         }
         guardBlocking = true
         logger.info("LandClaim is ready")
+    }
+
+    /** Separate method so PlaceholderAPI classes are only loaded when the plugin is installed. */
+    private fun registerPlaceholders(landService: LandService, limits: ClaimLimitService) {
+        try {
+            if (LandClaimExpansion(this, landService, limits, engine, messages).register()) logger.info("Registered PlaceholderAPI placeholders")
+        } catch (exception: LinkageError) {
+            logger.log(Level.WARNING, "PlaceholderAPI is installed but not compatible", exception)
+        }
     }
 
     private fun register(vararg listeners: Listener) {

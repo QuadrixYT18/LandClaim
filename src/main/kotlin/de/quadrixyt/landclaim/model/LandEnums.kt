@@ -66,4 +66,7 @@ enum class LandSetting(val default: Boolean) {
 
     /** Visitors cannot enter the land (walking, riding, ender pearls, chorus fruit). */
     DENY_VISITOR_ENTRY(false),
+
+    /** Other players may teleport to the land's home with /claim visit. */
+    PUBLIC_VISITS(false),
 }

@@ -51,7 +51,7 @@ class SessionListener(
         val target = engine.landAt(to) ?: return
         if (engine.landAt(from)?.id == target.id || engine.mayEnter(event.player, target)) return
         event.isCancelled = true
-        messages.actionBar(event.player, "land.entry-denied", "land" to target.name)
+        messages.actionBar(event.player, denial(event.player, target), "land" to target.name)
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -65,7 +65,7 @@ class SessionListener(
         val target = engine.landAt(event.to)
         if (!engine.mayEnter(event.player, target)) {
             event.isCancelled = true
-            messages.actionBar(event.player, "land.entry-denied", "land" to target!!.name)
+            messages.actionBar(event.player, denial(event.player, target!!), "land" to target.name)
         }
     }
 
@@ -82,7 +82,7 @@ class SessionListener(
             if (engine.mayEnter(player, target)) continue
             event.vehicle.removePassenger(player)
             player.teleportAsync(from.clone().apply { yaw = player.location.yaw; pitch = player.location.pitch })
-            messages.actionBar(player, "land.entry-denied", "land" to target.name)
+            messages.actionBar(player, denial(player, target), "land" to target.name)
         }
     }
 
@@ -101,4 +101,7 @@ class SessionListener(
                 messages.actionBar(event.player, "land.leave", "land" to previous.name)
         }
     }
+
+    private fun denial(player: Player, land: de.quadrixyt.landclaim.model.Land): String =
+        if (player.uniqueId in land.bans) "land.banned" else "land.entry-denied"
 }

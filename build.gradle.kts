@@ -7,7 +7,7 @@ plugins {
 group = "de.quadrixyt"
 version = "1.0.0"
 
-val qavlenVersion = "v0.5.3"
+val qavlenVersion = "v0.5.4"
 val kotlinVersion = "2.4.21"
 val mariadbVersion = "3.5.11"
 
@@ -18,6 +18,7 @@ kotlin {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.256-stable")
     compileOnly("net.luckperms:api:5.5")
+    compileOnly("me.clip:placeholderapi:2.12.3")
 
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-paper:$qavlenVersion")
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-storage:$qavlenVersion")

@@ -5,6 +5,7 @@ import de.quadrixyt.landclaim.model.ChunkPos
 import de.quadrixyt.landclaim.model.Land
 import de.quadrixyt.landclaim.model.LandChangeSet
 import de.quadrixyt.landclaim.model.LandFlag
+import de.quadrixyt.landclaim.model.LandHome
 import de.quadrixyt.landclaim.model.LandPermission
 import de.quadrixyt.landclaim.model.LandRole
 import de.quadrixyt.landclaim.model.LandSetting
@@ -80,12 +81,19 @@ class LandRepository(private val database: Database, private val logger: Logger)
         session.query("SELECT land_id, flag, value FROM lc_flags$filter", { row ->
             row.enumOrNull<LandFlag>("flag")?.let { flags.getOrPut(row.uuid("land_id")) { HashMap() }[it] = row.getBoolean("value") }
         }, *parameters)
+        val bans = HashMap<UUID, MutableSet<UUID>>()
+        session.query("SELECT land_id, player FROM lc_bans$filter", { row ->
+            bans.getOrPut(row.uuid("land_id")) { HashSet() } += row.uuid("player")
+        }, *parameters)
         val settings = HashMap<UUID, MutableMap<LandSetting, Boolean>>()
         session.query("SELECT land_id, setting, value FROM lc_settings$filter", { row ->
             row.enumOrNull<LandSetting>("setting")?.let { settings.getOrPut(row.uuid("land_id")) { HashMap() }[it] = row.getBoolean("value") }
         }, *parameters)
 
-        return session.query("SELECT id, owner, world, name, anchor_x, anchor_z, created_at, version FROM lc_lands$landFilter", { row ->
+        return session.query(
+            "SELECT id, owner, world, name, anchor_x, anchor_z, created_at, version, home_x, home_y, home_z, home_yaw, home_pitch " +
+                "FROM lc_lands$landFilter",
+            { row ->
             val id = row.uuid("id")
             val world = row.uuid("world")
             val landChunks = chunks[id].orEmpty()
@@ -112,8 +120,14 @@ class LandRepository(private val database: Database, private val logger: Logger)
                 flags = flags[id].orEmpty().toMap(),
                 settings = settings[id].orEmpty().toMap(),
                 version = row.getLong("version"),
+                home = row.getDouble("home_x").takeUnless { row.wasNull() }?.let { x ->
+                    LandHome(x, row.getDouble("home_y"), row.getDouble("home_z"), row.getFloat("home_yaw"), row.getFloat("home_pitch"))
+                },
+                bans = bans[id].orEmpty().filter { it != owner }.toSet(),
             )
-        }, *parameters)
+            },
+            *parameters,
+        )
     }
 
     /**
@@ -178,16 +192,19 @@ class LandRepository(private val database: Database, private val logger: Logger)
         val id = land.id.toString()
         val version = if (land.version == 0L) {
             session.update(
-                "INSERT INTO lc_lands (id, owner, world, name, anchor_x, anchor_z, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+                "INSERT INTO lc_lands (id, owner, world, name, anchor_x, anchor_z, created_at, version, home_x, home_y, home_z, home_yaw, " +
+                    "home_pitch) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
                 id, land.owner.toString(), land.world.toString(), land.name,
                 ChunkPos.x(land.anchor), ChunkPos.z(land.anchor), land.createdAt.toEpochMilli(),
+                land.home?.x, land.home?.y, land.home?.z, land.home?.yaw, land.home?.pitch,
             )
             1L
         } else {
             val updated = session.update(
-                "UPDATE lc_lands SET owner = ?, name = ?, anchor_x = ?, anchor_z = ?, version = version + 1 " +
-                    "WHERE id = ? AND version = ? AND world = ?",
-                land.owner.toString(), land.name, ChunkPos.x(land.anchor), ChunkPos.z(land.anchor), id, land.version, land.world.toString(),
+                "UPDATE lc_lands SET owner = ?, name = ?, anchor_x = ?, anchor_z = ?, home_x = ?, home_y = ?, home_z = ?, home_yaw = ?, " +
+                    "home_pitch = ?, version = version + 1 WHERE id = ? AND version = ? AND world = ?",
+                land.owner.toString(), land.name, ChunkPos.x(land.anchor), ChunkPos.z(land.anchor),
+                land.home?.x, land.home?.y, land.home?.z, land.home?.yaw, land.home?.pitch, id, land.version, land.world.toString(),
             )
             if (updated != 1) throw ConcurrentLandModificationException("Land ${land.id} was changed by someone else")
             land.version + 1
@@ -199,6 +216,8 @@ class LandRepository(private val database: Database, private val logger: Logger)
         session.update("DELETE FROM lc_member_permissions WHERE land_id = ?", id)
         session.update("DELETE FROM lc_flags WHERE land_id = ?", id)
         session.update("DELETE FROM lc_settings WHERE land_id = ?", id)
+        session.update("DELETE FROM lc_bans WHERE land_id = ?", id)
+        if (land.bans.isNotEmpty()) session.batch("INSERT INTO lc_bans (land_id, player) VALUES (?, ?)", land.bans.map { listOf(id, it.toString()) })
         if (land.members.isNotEmpty()) {
             session.batch(
                 "INSERT INTO lc_members (land_id, player, role) VALUES (?, ?, ?)",

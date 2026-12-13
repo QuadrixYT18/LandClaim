@@ -83,7 +83,10 @@ class LandMergeService(private val permissions: LandPermissionService) {
         }
         dropped.keys.removeAll(members.keys)
 
+        // Bans are combined: a player banned from any merged part stays banned from the whole land.
+        val bans = (primary.bans + secondaries.flatMap { it.bans }).filterTo(HashSet()) { it !in members }
         val result = primary.copy(
+            bans = bans,
             chunks = primary.chunks + secondaries.flatMap { it.chunks } + extraChunks,
             members = members,
             memberPermissions = memberPermissions.filterKeys { it in members },

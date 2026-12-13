@@ -39,6 +39,11 @@ data class LandClaimConfig(
     @Comment("Default permissions of the roles. Lands can override them. OWNER always has every permission.")
     val roles: Map<LandRole, List<LandPermission>> = defaultRoles(),
     val protection: ProtectionSettings = ProtectionSettings(),
+    val teleport: TeleportSettings = TeleportSettings(),
+    @Comment("/claim auto and /claim radius.")
+    val bulkClaims: BulkClaimSettings = BulkClaimSettings(),
+    @Comment("Animated particle borders shown with /claim map.")
+    val visualization: VisualizationSettings = VisualizationSettings(),
     val audit: AuditSettings = AuditSettings(),
     val rollback: RollbackSettings = RollbackSettings(),
     val admin: AdminSettings = AdminSettings(),
@@ -252,6 +257,37 @@ data class SyncSettings(
     val interval: Duration = Duration.ofSeconds(2),
     @Comment("How long change notices are kept for servers that were offline.")
     val retention: Duration = Duration.ofDays(1),
+)
+
+data class TeleportSettings(
+    @Comment("Seconds to stand still before /claim home and /claim visit teleport. 0 = instant.")
+    val warmup: Duration = Duration.ofSeconds(3),
+    @Comment("Minimum time between two land teleports of one player.")
+    val cooldown: Duration = Duration.ofSeconds(10),
+    @Comment("Permission to teleport without warmup and cooldown.")
+    val bypassPermission: String = "landclaim.teleport.bypass",
+)
+
+data class BulkClaimSettings(
+    @Comment("Largest radius for /claim radius (1 = 3x3 chunks, 2 = 5x5, ...).")
+    @Range(min = 1.0, max = 10.0)
+    val maxRadius: Int = 3,
+)
+
+data class VisualizationSettings(
+    @Comment("How long /claim map shows the borders.")
+    val duration: Duration = Duration.ofSeconds(60),
+    @Comment("Lands with a chunk within this many chunks of the player are outlined completely.")
+    @Range(min = 1.0, max = 8.0)
+    val radiusChunks: Int = 4,
+    @Comment("Ticks between two animation frames. Lower is smoother but sends more particles.")
+    @Range(min = 2.0, max = 40.0)
+    val periodTicks: Int = 4,
+    @Comment("Mark claimed chunks with a sparse dot grid on the ground, so unclaimed holes inside a land stand out.")
+    val fillClaimedArea: Boolean = true,
+    @Comment("Show the borders briefly after /claim and /unclaim.")
+    val showAfterClaim: Boolean = true,
+    val afterClaimDuration: Duration = Duration.ofSeconds(10),
 )
 
 data class DebugSettings(

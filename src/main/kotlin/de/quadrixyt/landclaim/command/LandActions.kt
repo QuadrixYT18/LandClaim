@@ -11,6 +11,9 @@ import de.quadrixyt.landclaim.model.LandPermission
 import de.quadrixyt.landclaim.model.LandRole
 import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.permission.LandPermissionService
+import de.quadrixyt.landclaim.model.ChunkPos
+import de.quadrixyt.landclaim.model.LandHome
+import org.bukkit.Location
 import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -52,7 +55,7 @@ class LandActions(
                 if (target !in land.members) throw LandRejection("members.not-member")
                 land.copy(members = land.members - target, memberPermissions = land.memberPermissions - target)
             } else {
-                land.copy(members = land.members + (target to role))
+                land.copy(members = land.members + (target to role), bans = land.bans - target)
             }
         }
     }
@@ -101,6 +104,38 @@ class LandActions(
         return claims.modify(actor(player), landId, AuditAction.SETTING, "$setting=$value") { land ->
             if (!admin && !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw LandRejection("settings.no-permission")
             land.copy(settings = land.settings + (setting to value))
+        }
+    }
+
+    /** Bans ([banned] true) or unbans a player. A banned member loses the membership. */
+    fun setBan(player: Player, landId: UUID, target: UUID, banned: Boolean): CompletableFuture<Land> {
+        val admin = isAdmin(player)
+        return claims.modify(actor(player), landId, AuditAction.MEMBER, "$target ${if (banned) "banned" else "unbanned"}") { land ->
+            if (target == land.owner) throw LandRejection("bans.is-owner")
+            if (target == player.uniqueId) throw LandRejection("bans.self")
+            if (!admin && !permissions.has(land, player.uniqueId, LandPermission.MANAGE_MEMBERS)) throw LandRejection("bans.no-permission")
+            if (!admin && target in land.members && !permissions.canManageMember(land, player.uniqueId, target, null)) {
+                throw LandRejection("members.no-permission")
+            }
+            if (banned) {
+                if (target in land.bans) throw LandRejection("bans.already")
+                land.copy(bans = land.bans + target, members = land.members - target, memberPermissions = land.memberPermissions - target)
+            } else {
+                if (target !in land.bans) throw LandRejection("bans.not-banned")
+                land.copy(bans = land.bans - target)
+            }
+        }
+    }
+
+    /** Sets the land's home to [location], which must lie inside the land. */
+    fun setHome(player: Player, landId: UUID, location: Location): CompletableFuture<Land> {
+        val admin = isAdmin(player)
+        val home = LandHome(location.x, location.y, location.z, location.yaw, location.pitch)
+        val chunk = ChunkPos.pack(location.blockX shr 4, location.blockZ shr 4)
+        return claims.modify(actor(player), landId, AuditAction.SETTING, "home ${location.blockX} ${location.blockY} ${location.blockZ}") { land ->
+            if (!admin && !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw LandRejection("settings.no-permission")
+            if (land.world != location.world.uid || chunk !in land.chunks) throw LandRejection("home.outside")
+            land.copy(home = home)
         }
     }
 

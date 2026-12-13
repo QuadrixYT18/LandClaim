@@ -10,6 +10,7 @@ import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.Limits
 import de.quadrixyt.landclaim.claim.MergeReport
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.gui.ClaimVisualizer
 import de.quadrixyt.landclaim.gui.LandMenus
 import de.quadrixyt.landclaim.message.Messages
 import de.quadrixyt.landclaim.model.ChunkKey
@@ -34,6 +35,7 @@ import de.quadrixyt.qavlen.commands.annotations.Range
 import de.quadrixyt.qavlen.commands.annotations.Sender
 import de.quadrixyt.qavlen.commands.annotations.Subcommand
 import de.quadrixyt.qavlen.paper.PaperScheduler
+import de.quadrixyt.qavlen.paper.SafeTeleport
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -49,7 +51,11 @@ class ClaimContext(
     val actions: LandActions,
     val engine: ProtectionEngine,
     val menus: LandMenus,
-    val map: ClaimMapRenderer,
+    val visualizer: ClaimVisualizer,
+    val rules: ClaimRules,
+    val bulk: BulkClaims,
+    val teleports: Teleports,
+    val inspector: Inspector,
     val audit: AuditService,
     val rollback: RollbackService,
     val confirmations: Confirmations,
@@ -76,16 +82,7 @@ class ClaimCommand(private val context: ClaimContext) {
     }
 
     private fun claimChunk(player: Player, chunk: ChunkKey, confirmed: Boolean) {
-        val rules = context.config().worldRules(player.world.name)
-        if (!rules.claimingEnabled) throw CommandException("claim.world-disabled")
-        if (rules.spawnProtectionChunks > 0) {
-            val spawn = player.world.spawnLocation
-            if (kotlin.math.abs((spawn.blockX shr 4) - chunk.x) <= rules.spawnProtectionChunks &&
-                kotlin.math.abs((spawn.blockZ shr 4) - chunk.z) <= rules.spawnProtectionChunks
-            ) {
-                throw CommandException("claim.spawn-protected")
-            }
-        }
+        context.rules.check(player, chunk)?.let { throw CommandException(it) }
         val limits = context.limits.limits(player)
         val actor = Actor(player.uniqueId, player.name)
         context.replies.handle(player, context.claims.claim(actor, player.uniqueId, player.name, chunk, limits, confirmed)) { outcome ->
@@ -93,6 +90,7 @@ class ClaimCommand(private val context: ClaimContext) {
                 is ClaimOutcome.Done -> {
                     messages.send(player, outcome.key, outcome.placeholders)
                     outcome.report?.let { report(player, it) }
+                    showBorders(context, player)
                 }
                 is ClaimOutcome.Confirm -> {
                     messages.send(player, outcome.key, outcome.placeholders)
@@ -126,6 +124,137 @@ class ClaimCommand(private val context: ClaimContext) {
     @Subcommand("confirm")
     fun confirm(@Sender player: Player) {
         if (!context.confirmations.confirm(player.uniqueId)) throw CommandException("confirm.nothing")
+    }
+
+    @Subcommand("cancel")
+    fun cancel(@Sender player: Player) {
+        messages.send(player, if (context.confirmations.cancel(player.uniqueId)) "confirm.cancelled" else "confirm.nothing")
+    }
+
+    @Subcommand("help")
+    fun help(@Sender sender: CommandSender) {
+        HelpPage.send(sender, messages, context.rollback.isAdmin(sender))
+    }
+
+    // ---- Bulk claims ---------------------------------------------------------------------------------------------
+
+    @Subcommand("inspect")
+    fun inspect(@Sender player: Player) {
+        messages.send(player, if (context.inspector.toggle(player)) "inspect.enabled" else "inspect.disabled")
+    }
+
+    @Subcommand("auto")
+    fun auto(@Sender player: Player) {
+        messages.send(player, if (context.bulk.toggleAuto(player)) "auto.enabled" else "auto.disabled")
+    }
+
+    @Subcommand("radius")
+    fun radius(@Sender player: Player, @Range(min = 1.0, max = 10.0) radius: Int) {
+        val max = context.config().bulkClaims.maxRadius
+        if (radius > max) throw CommandException("radius.too-large", mapOf("max" to max))
+        val size = radius * 2 + 1
+        val future = context.bulk.radius(player, radius) { count -> messages.send(player, "radius.started", "size" to size, "count" to count) }
+        context.replies.handle(player, future) { summary ->
+            messages.send(player, "radius.done", "claimed" to summary.claimed, "owned" to summary.owned, "foreign" to summary.foreign)
+            if (summary.overLimit > 0) messages.send(player, "radius.over-limit", "count" to summary.overLimit, "limit" to summary.limit)
+            summary.stopped?.let { messages.send(player, "radius.stopped", "reason" to messages.render(player, it)) }
+            if (summary.claimed > 0) showBorders(context, player)
+        }
+    }
+
+    // ---- Homes and visits ----------------------------------------------------------------------------------------
+
+    @Subcommand("home")
+    fun home(@Sender player: Player, @Optional land: LandName?) {
+        val candidates = context.lands.landsOf(player.uniqueId) + context.lands.landsWithMember(player.uniqueId)
+        if (candidates.isEmpty()) throw CommandException("list.empty")
+        val target = when {
+            land != null -> candidates.firstOrNull { it.name.equals(land.value, ignoreCase = true) }
+                ?: throw CommandException("home.unknown", mapOf("land" to land.value))
+            candidates.size == 1 -> candidates.first()
+            else -> context.lands.landAt(ChunkKey.of(player.location))?.takeIf { it in candidates }
+                ?: return chooseLand(player, candidates, "/claim home ")
+        }
+        context.teleports.teleport(player, target)
+    }
+
+    @Subcommand("sethome")
+    fun setHome(@Sender player: Player) {
+        val land = here(player)
+        context.replies.handle(player, context.actions.setHome(player, land.id, player.location)) {
+            messages.send(player, "home.set", "land" to it.name)
+        }
+    }
+
+    @Subcommand("visit")
+    fun visit(@Sender player: Player, target: OfflinePlayer, @Optional land: LandName?) {
+        val admin = context.actions.isAdmin(player)
+        val open = context.lands.landsOf(target.uniqueId).filter {
+            (admin || it.setting(LandSetting.PUBLIC_VISITS) || it.role(player.uniqueId) != LandRole.VISITOR) &&
+                context.engine.mayEnter(player, it)
+        }
+        if (open.isEmpty()) throw CommandException("visit.none", mapOf("player" to (target.name ?: target.uniqueId)))
+        val chosen = when {
+            land != null -> open.firstOrNull { it.name.equals(land.value, ignoreCase = true) }
+                ?: throw CommandException("home.unknown", mapOf("land" to land.value))
+            open.size == 1 -> open.first()
+            else -> return chooseLand(player, open, "/claim visit ${target.name} ")
+        }
+        context.teleports.teleport(player, chosen)
+    }
+
+    private fun chooseLand(player: Player, choices: List<Land>, command: String) {
+        messages.send(player, "home.choose")
+        choices.forEach {
+            val line = messages.render(player, "home.choice", "land" to it.name, "size" to it.size)
+            player.sendMessage(line.clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(command + it.name)))
+        }
+    }
+
+    // ---- Bans ----------------------------------------------------------------------------------------------------
+
+    @Subcommand("ban")
+    fun ban(@Sender player: Player, target: OfflinePlayer) {
+        val land = here(player)
+        context.replies.handle(player, context.actions.setBan(player, land.id, target.uniqueId, banned = true)) { updated ->
+            messages.send(player, "bans.banned", "player" to (target.name ?: target.uniqueId), "land" to updated.name)
+            target.player?.let { online -> context.scheduler.entity(online, { eject(online, updated, "bans.you-were-banned") }) }
+        }
+    }
+
+    @Subcommand("unban")
+    fun unban(@Sender player: Player, target: OfflinePlayer) {
+        val land = here(player)
+        context.replies.handle(player, context.actions.setBan(player, land.id, target.uniqueId, banned = false)) { updated ->
+            messages.send(player, "bans.unbanned", "player" to (target.name ?: target.uniqueId), "land" to updated.name)
+        }
+    }
+
+    @Subcommand("kick")
+    fun kick(@Sender player: Player, target: Player) {
+        val land = here(player)
+        if (!context.actions.can(player, land, LandPermission.MANAGE_MEMBERS)) throw CommandException("bans.no-permission")
+        if (target == player || land.role(target.uniqueId) != LandRole.VISITOR) throw CommandException("kick.not-visitor")
+        if (context.engine.isBypassing(target) || target.hasPermission(context.config().admin.managePermission)) throw CommandException("kick.protected")
+        if (context.lands.landAt(ChunkKey.of(target.location))?.id != land.id) throw CommandException("kick.not-inside", mapOf("player" to target.name))
+        context.scheduler.entity(target, { eject(target, land, "kick.you-were-kicked") })
+        messages.send(player, "kick.done", "player" to target.name, "land" to land.name)
+    }
+
+    @Subcommand("bans")
+    fun bans(@Sender player: Player) {
+        val land = here(player)
+        if (!context.actions.can(player, land, LandPermission.MANAGE_MEMBERS)) throw CommandException("bans.no-permission")
+        if (land.bans.isEmpty()) throw CommandException("bans.empty")
+        messages.send(player, "bans.header", "land" to land.name)
+        land.bans.forEach { messages.send(player, "bans.entry", "player" to Messages.name(it)) }
+    }
+
+    /** Moves [target] out of [land] to the world spawn if it is inside. Runs on the target's thread. */
+    private fun eject(target: Player, land: Land, key: String) {
+        if (!target.isOnline || context.lands.landAt(ChunkKey.of(target.location))?.id != land.id) return
+        SafeTeleport.teleport(target, target.world.spawnLocation)
+        messages.send(target, key, "land" to land.name)
     }
 
     @Subcommand("info")
@@ -184,7 +313,12 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("map")
     fun map(@Sender player: Player) {
-        context.map.render(player).forEach(player::sendMessage)
+        if (context.visualizer.toggle(player)) {
+            messages.send(player, "map.particles-on", "seconds" to context.config().visualization.duration.seconds)
+            messages.send(player, "map.particles-legend")
+        } else {
+            messages.send(player, "map.particles-off")
+        }
     }
 
     @Subcommand("rename")
@@ -455,6 +589,13 @@ class ClaimCommand(private val context: ClaimContext) {
     }
 }
 
+/** Briefly shows the particle borders after a claim change, unless the player already watches them. */
+internal fun showBorders(context: ClaimContext, player: Player) {
+    val settings = context.config().visualization
+    if (!settings.showAfterClaim || context.visualizer.isShowing(player)) return
+    context.scheduler.entity(player, { context.visualizer.show(player, settings.afterClaimDuration) })
+}
+
 @Command("unclaim", description = "command.unclaim")
 @Permission("landclaim.use")
 class UnclaimCommand(private val context: ClaimContext) {
@@ -468,7 +609,10 @@ class UnclaimCommand(private val context: ClaimContext) {
         val future = context.claims.unclaim(Actor(player.uniqueId, player.name), chunk, limits, force = false, confirmed = confirmed)
         context.replies.handle(player, future) { outcome ->
             when (outcome) {
-                is ClaimOutcome.Done -> context.messages.send(player, outcome.key, outcome.placeholders)
+                is ClaimOutcome.Done -> {
+                    context.messages.send(player, outcome.key, outcome.placeholders)
+                    showBorders(context, player)
+                }
                 is ClaimOutcome.Confirm -> {
                     context.messages.send(player, outcome.key, outcome.placeholders)
                     context.messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)

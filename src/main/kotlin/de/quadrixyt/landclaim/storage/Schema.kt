@@ -188,5 +188,22 @@ object Schema {
             ) $TABLE_OPTIONS
             """.trimIndent(),
         )
+        .add(
+            5,
+            "land homes and ban lists",
+            "ALTER TABLE lc_lands ADD COLUMN IF NOT EXISTS home_x DOUBLE NULL",
+            "ALTER TABLE lc_lands ADD COLUMN IF NOT EXISTS home_y DOUBLE NULL",
+            "ALTER TABLE lc_lands ADD COLUMN IF NOT EXISTS home_z DOUBLE NULL",
+            "ALTER TABLE lc_lands ADD COLUMN IF NOT EXISTS home_yaw FLOAT NULL",
+            "ALTER TABLE lc_lands ADD COLUMN IF NOT EXISTS home_pitch FLOAT NULL",
+            """
+            CREATE TABLE IF NOT EXISTS lc_bans (
+                land_id CHAR(36) NOT NULL,
+                player CHAR(36) NOT NULL,
+                PRIMARY KEY (land_id, player),
+                CONSTRAINT fk_bans_land FOREIGN KEY (land_id) REFERENCES lc_lands (id) ON DELETE CASCADE
+            ) $TABLE_OPTIONS
+            """.trimIndent(),
+        )
         .migrate()
 }

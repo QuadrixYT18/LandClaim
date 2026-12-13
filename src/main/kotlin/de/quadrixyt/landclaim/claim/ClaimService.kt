@@ -143,7 +143,7 @@ class ClaimService(
             }
             val components = splits.components(remaining)
             if (components.size == 1) {
-                val updated = land.copy(chunks = remaining, anchor = splits.anchorFor(remaining, land.anchor))
+                val updated = land.copy(chunks = remaining, anchor = splits.anchorFor(remaining, land.anchor)).let { it.copy(home = it.validHome()) }
                 return@mutate Mutation(
                     LandChangeSet(
                         upserts = listOf(updated),
@@ -209,6 +209,7 @@ class ClaimService(
                 owner = newOwner,
                 members = land.members - newOwner,
                 memberPermissions = land.memberPermissions - newOwner,
+                bans = land.bans - newOwner,
             )
             val audit = record(actor, AuditAction.TRANSFER, land.anchorKey(), land.id, "${land.owner} -> $newOwner")
             if (adjacent.isEmpty()) {

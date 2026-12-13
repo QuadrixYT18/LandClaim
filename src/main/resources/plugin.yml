@@ -5,7 +5,7 @@ api-version: "26.3"
 description: Chunk-based land claims with protection, audit log and rollback
 authors: [QuadrixYT]
 folia-supported: false
-softdepend: [LuckPerms]
+softdepend: [LuckPerms, PlaceholderAPI]
 libraries:
   - org.jetbrains.kotlin:kotlin-stdlib:${kotlinVersion}
   - org.jetbrains.kotlin:kotlin-reflect:${kotlinVersion}
