@@ -287,7 +287,7 @@ gui:
     player: "<prefix> <gray>Schreib den Spielernamen in den Chat. <dark_gray>(abbrechen mit \"abbrechen\")"
     cancelled: "<prefix> <gray>Abgebrochen."
   main:
-    title: "<dark_gray>Land » <dark_green>{land}"
+    title: "Land » {land}"
     info: "<green><bold>{land}"
     info-lore: "<gray>Eigentümer <dark_gray>» <white>{owner}\n<gray>Größe <dark_gray>» <white>{size} Chunks\n<gray>Mitglieder <dark_gray>» <white>{members}\n<gray>Deine Rolle <dark_gray>» <white>{role}\n \n<gray>Welt <dark_gray>» <white>{world} <dark_gray>({x}, {z})\n<gray>Erstellt <dark_gray>» <white>{created}"
     members: "<aqua><bold>Mitglieder"
@@ -311,7 +311,7 @@ gui:
     visit: "<dark_aqua><bold>Lands besuchen"
     visit-lore: "<gray>Öffentliche Lands anderer Spieler"
   members:
-    title: "<dark_gray>Mitglieder » <dark_aqua>{land}"
+    title: "Mitglieder » {land}"
     entry: "<aqua>{player}"
     entry-lore: "<gray>Rolle <dark_gray>» <white>{role}\n<gray>Einzelrechte <dark_gray>» <white>{overrides}\n \n<dark_gray>» Klicken zum Bearbeiten"
     empty: "<gray>Noch keine Mitglieder"
@@ -319,7 +319,7 @@ gui:
     add: "<green><bold>Mitglied hinzufügen"
     add-lore: "<gray>Neue Mitglieder bekommen die Rolle Mitglied\n \n<dark_gray>» Klicken und Namen in den Chat schreiben"
   member:
-    title: "<dark_gray>Mitglied » <dark_aqua>{player}"
+    title: "Mitglied » {player}"
     header-lore: "<gray>Rolle <dark_gray>» <white>{role}\n \n<gray>Unten: Einzelrechte\n<dark_gray>Links erlauben · Rechts verbieten\n<dark_gray>Shift: wieder die Rolle verwenden"
     set-role: "<gold>Rolle: {role}"
     role-current: "<green>✔ Aktuelle Rolle"
@@ -330,28 +330,28 @@ gui:
   permission:
     name: "<white>{permission}"
   roles:
-    title: "<dark_gray>Rollen » <gold>{land}"
+    title: "Rollen » {land}"
     entry: "<gold><bold>{role}"
     entry-lore: "<gray>Angepasst <dark_gray>» <white>{custom}\n "
     allowed: "<green>✔ <gray>{permission}"
     denied: "<red>✘ <dark_gray>{permission}"
   role:
-    title: "<dark_gray>Rolle » <gold>{role}"
+    title: "Rolle » {role}"
     reset: "<aqua><bold>Standard wiederherstellen"
     reset-lore: "<gray>Verwendet wieder die\n<gray>Standardrechte des Servers"
   flags:
-    title: "<dark_gray>Flags » <gold>{land}"
+    title: "Flags » {land}"
     entry: "<yellow><bold>{flag}"
     entry-lore: "<gray>{description}\n \n<dark_gray>» Klicken zum Umschalten"
     locked-lore: "<gray>{description}\n \n<red>Vom Server festgelegt"
   settings:
-    title: "<dark_gray>Einstellungen » <light_purple>{land}"
+    title: "Einstellungen » {land}"
     entry: "<light_purple><bold>{setting}"
     entry-lore: "<gray>{description}\n \n<dark_gray>» Klicken zum Umschalten"
     sethome: "<red><bold>Teleportpunkt hier setzen"
     sethome-lore: "<gray>Setzt den Punkt für /claim home\n<gray>auf deine aktuelle Position"
   bans:
-    title: "<dark_gray>Bannliste » <red>{land}"
+    title: "Bannliste » {land}"
     entry: "<red>{player}"
     entry-lore: "<gray>Darf das Land nicht betreten\n \n<dark_gray>» Klicken zum Entbannen"
     empty: "<gray>Niemand ist verbannt"
@@ -359,13 +359,13 @@ gui:
     add: "<red><bold>Spieler verbannen"
     add-lore: "<gray>Verbannte verlieren ihre Mitgliedschaft\n \n<dark_gray>» Klicken und Namen in den Chat schreiben"
   list:
-    title: "<dark_gray>Meine Lands"
+    title: "Meine Lands"
     entry: "<green><bold>{land}"
     entry-lore: "<gray>Eigentümer <dark_gray>» <white>{owner}\n<gray>Größe <dark_gray>» <white>{size} Chunks\n<gray>Welt <dark_gray>» <white>{world} <dark_gray>({x}, {z})\n<gray>Deine Rolle <dark_gray>» <white>{role}\n \n<dark_gray>» Links: verwalten · Rechts: teleportieren"
     empty: "<gray>Du hast noch kein Land"
     empty-lore: "<dark_gray>Beanspruche einen Chunk mit /claim"
   visit:
-    title: "<dark_gray>Lands besuchen"
+    title: "Lands besuchen"
     entry: "<dark_aqua><bold>{land}"
     entry-lore: "<gray>Besitzer <dark_gray>» <white>{owner}\n<gray>Online <dark_gray>» <white>{online}\n<gray>Größe <dark_gray>» <white>{size} Chunks\n \n<dark_gray>» Klicken zum Teleportieren"
     empty: "<gray>Keine besuchbaren Lands"

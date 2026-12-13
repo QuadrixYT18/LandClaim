@@ -86,11 +86,11 @@ class LandMenus(
         }
 
         sheet.button(28, icon(locale, Material.SPYGLASS, "gui.main.borders", "gui.main.borders-lore")) { click ->
-            click.player.closeInventory()
+            closeMenu(click.player)
             visualizer.show(click.player, config().visualization.duration)
         }
         sheet.button(30, icon(locale, Material.ENDER_PEARL, "gui.main.teleport", "gui.main.teleport-lore")) { click ->
-            click.player.closeInventory()
+            closeMenu(click.player)
             teleports.teleport(click.player, land)
         }
         sheet.button(32, icon(locale, Material.OAK_SIGN, "gui.main.rename", "gui.main.rename-lore", "land" to land.name)) { click ->
@@ -104,7 +104,7 @@ class LandMenus(
 
         sheet.button(47, icon(locale, Material.BOOK, "gui.main.list", "gui.main.list-lore")) { openList(it.player) }
         sheet.button(49, icon(locale, Material.BARRIER, "gui.close", null), sound = Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE) {
-            it.player.closeInventory()
+            closeMenu(it.player)
         }
         sheet.button(51, icon(locale, Material.COMPASS, "gui.main.visit", "gui.main.visit-lore")) { openVisits(it.player) }
         sheet.open(player)
@@ -422,7 +422,7 @@ class LandMenus(
                 .lore(messages.lines(locale, "gui.list.entry-lore", *info(land, player)))
                 .build() to { click: Click ->
                 if (click.button == MenuButton.RIGHT) {
-                    click.player.closeInventory()
+                    closeMenu(click.player)
                     teleports.teleport(click.player, land)
                 } else {
                     openMain(click.player, land.id)
@@ -432,7 +432,7 @@ class LandMenus(
         if (entries.isEmpty()) sheet.set(22, icon(locale, Material.COBWEB, "gui.list.empty", "gui.list.empty-lore"))
         sheet.button(49, icon(locale, Material.COMPASS, "gui.main.visit", "gui.main.visit-lore")) { openVisits(it.player) }
         sheet.button(53, icon(locale, Material.BARRIER, "gui.close", null), sound = Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE) {
-            it.player.closeInventory()
+            closeMenu(it.player)
         }
         sheet.open(player)
     }
@@ -458,13 +458,13 @@ class LandMenus(
                     ),
                 )
                 .build() to { click: Click ->
-                click.player.closeInventory()
+                closeMenu(click.player)
                 teleports.teleport(click.player, land)
             }
         }
         if (entries.isEmpty()) sheet.set(22, icon(locale, Material.COBWEB, "gui.visit.empty", "gui.visit.empty-lore"))
         sheet.button(53, icon(locale, Material.BARRIER, "gui.close", null), sound = Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE) {
-            it.player.closeInventory()
+            closeMenu(it.player)
         }
         sheet.open(player)
     }
@@ -593,8 +593,13 @@ class LandMenus(
         }
     }
 
+    // closing via the runtime ends the session; a plain closeInventory() in a click handler gets re-rendered
+    private fun closeMenu(player: Player) {
+        menus.runtime.close(player, closeInventory = true)
+    }
+
     private fun ask(player: Player, promptKey: String, complete: (String) -> Unit) {
-        player.closeInventory()
+        closeMenu(player)
         menus.requestText(player, messages.render(player, promptKey), { text ->
             val value = text.trim()
             if (value.isEmpty() || value.equals("cancel", true) || value.equals("abbrechen", true)) {

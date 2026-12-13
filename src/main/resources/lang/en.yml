@@ -287,7 +287,7 @@ gui:
     player: "<prefix> <gray>Type the player name in chat. <dark_gray>(type \"cancel\" to abort)"
     cancelled: "<prefix> <gray>Cancelled."
   main:
-    title: "<dark_gray>Land » <dark_green>{land}"
+    title: "Land » {land}"
     info: "<green><bold>{land}"
     info-lore: "<gray>Owner <dark_gray>» <white>{owner}\n<gray>Size <dark_gray>» <white>{size} chunks\n<gray>Members <dark_gray>» <white>{members}\n<gray>Your role <dark_gray>» <white>{role}\n \n<gray>World <dark_gray>» <white>{world} <dark_gray>({x}, {z})\n<gray>Created <dark_gray>» <white>{created}"
     members: "<aqua><bold>Members"
@@ -311,7 +311,7 @@ gui:
     visit: "<dark_aqua><bold>Visit lands"
     visit-lore: "<gray>Public lands of other players"
   members:
-    title: "<dark_gray>Members » <dark_aqua>{land}"
+    title: "Members » {land}"
     entry: "<aqua>{player}"
     entry-lore: "<gray>Role <dark_gray>» <white>{role}\n<gray>Overrides <dark_gray>» <white>{overrides}\n \n<dark_gray>» Click to edit"
     empty: "<gray>No members yet"
@@ -319,7 +319,7 @@ gui:
     add: "<green><bold>Add member"
     add-lore: "<gray>New members get the member role\n \n<dark_gray>» Click and type the name in chat"
   member:
-    title: "<dark_gray>Member » <dark_aqua>{player}"
+    title: "Member » {player}"
     header-lore: "<gray>Role <dark_gray>» <white>{role}\n \n<gray>Below: individual permissions\n<dark_gray>Left allow · Right deny\n<dark_gray>Shift: use the role again"
     set-role: "<gold>Role: {role}"
     role-current: "<green>✔ Current role"
@@ -330,28 +330,28 @@ gui:
   permission:
     name: "<white>{permission}"
   roles:
-    title: "<dark_gray>Roles » <gold>{land}"
+    title: "Roles » {land}"
     entry: "<gold><bold>{role}"
     entry-lore: "<gray>Customised <dark_gray>» <white>{custom}\n "
     allowed: "<green>✔ <gray>{permission}"
     denied: "<red>✘ <dark_gray>{permission}"
   role:
-    title: "<dark_gray>Role » <gold>{role}"
+    title: "Role » {role}"
     reset: "<aqua><bold>Restore defaults"
     reset-lore: "<gray>Uses the server's\n<gray>default permissions again"
   flags:
-    title: "<dark_gray>Flags » <gold>{land}"
+    title: "Flags » {land}"
     entry: "<yellow><bold>{flag}"
     entry-lore: "<gray>{description}\n \n<dark_gray>» Click to toggle"
     locked-lore: "<gray>{description}\n \n<red>Fixed by the server"
   settings:
-    title: "<dark_gray>Settings » <light_purple>{land}"
+    title: "Settings » {land}"
     entry: "<light_purple><bold>{setting}"
     entry-lore: "<gray>{description}\n \n<dark_gray>» Click to toggle"
     sethome: "<red><bold>Set teleport point here"
     sethome-lore: "<gray>Sets the point for /claim home\n<gray>to your current position"
   bans:
-    title: "<dark_gray>Ban list » <red>{land}"
+    title: "Ban list » {land}"
     entry: "<red>{player}"
     entry-lore: "<gray>May not enter the land\n \n<dark_gray>» Click to unban"
     empty: "<gray>Nobody is banned"
@@ -359,13 +359,13 @@ gui:
     add: "<red><bold>Ban player"
     add-lore: "<gray>Banned players lose their membership\n \n<dark_gray>» Click and type the name in chat"
   list:
-    title: "<dark_gray>My lands"
+    title: "My lands"
     entry: "<green><bold>{land}"
     entry-lore: "<gray>Owner <dark_gray>» <white>{owner}\n<gray>Size <dark_gray>» <white>{size} chunks\n<gray>World <dark_gray>» <white>{world} <dark_gray>({x}, {z})\n<gray>Your role <dark_gray>» <white>{role}\n \n<dark_gray>» Left: manage · Right: teleport"
     empty: "<gray>You have no land yet"
     empty-lore: "<dark_gray>Claim a chunk with /claim"
   visit:
-    title: "<dark_gray>Visit lands"
+    title: "Visit lands"
     entry: "<dark_aqua><bold>{land}"
     entry-lore: "<gray>Owner <dark_gray>» <white>{owner}\n<gray>Online <dark_gray>» <white>{online}\n<gray>Size <dark_gray>» <white>{size} chunks\n \n<dark_gray>» Click to teleport"
     empty: "<gray>No lands to visit"
