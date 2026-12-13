@@ -35,6 +35,10 @@ class LandService(
     private var syncedUntil = 0L
     private var lastSyncPurge = 0L
     private val lands = ConcurrentHashMap<UUID, Land>()
+    private val changes = java.util.concurrent.atomic.AtomicLong()
+
+    // bumped on every change, so map integrations can tell when to redraw
+    val revision: Long get() = changes.get()
 
     @Volatile
     private var mutationThread: Thread? = null
@@ -104,6 +108,7 @@ class LandService(
     }
 
     private fun apply(changes: LandChangeSet) {
+        this.changes.incrementAndGet()
         changes.upserts.forEach { lands[it.id] = it }
         changes.chunkInserts.forEach { (chunk, land) -> index.put(chunk, land) }
         changes.chunkMoves.forEach { (chunk, move) -> index.put(chunk, move.second) }
@@ -129,6 +134,7 @@ class LandService(
     }, executor)
 
     private fun replace(ids: Set<UUID>, stored: Map<UUID, Land>) {
+        changes.incrementAndGet()
         for (id in ids) {
             val old = lands[id] ?: continue
             old.chunks.forEach { index.remove(ChunkKey.of(old.world, it), id) }

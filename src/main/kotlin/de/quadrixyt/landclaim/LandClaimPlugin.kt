@@ -26,6 +26,7 @@ import de.quadrixyt.landclaim.command.VisitTargetArgument
 import de.quadrixyt.landclaim.config.LandClaimConfig
 import de.quadrixyt.landclaim.gui.ClaimVisualizer
 import de.quadrixyt.landclaim.gui.LandMenus
+import de.quadrixyt.landclaim.map.BlueMapLayer
 import de.quadrixyt.landclaim.message.LandClaimExpansion
 import de.quadrixyt.landclaim.message.Messages
 import de.quadrixyt.landclaim.permission.LandPermissionService
@@ -76,6 +77,7 @@ class LandClaimPlugin : JavaPlugin() {
     private var updates: UpdateService? = null
     private var inactivity: InactivityService? = null
     private var guiMenus: PaperMenus? = null
+    private var blueMap: BlueMapLayer? = null
     private var sqlDialect = SqlDialect.MARIADB
 
     @Volatile
@@ -257,6 +259,9 @@ class LandClaimPlugin : JavaPlugin() {
                 }
             }
         }
+        if (config().blueMap.enabled && server.pluginManager.getPlugin("BlueMap") != null) {
+            registerBlueMap(landService)
+        }
         if (server.pluginManager.getPlugin("PlaceholderAPI") != null) {
             registerPlaceholders(landService, limits)
         }
@@ -289,6 +294,15 @@ class LandClaimPlugin : JavaPlugin() {
             }
         } catch (exception: LinkageError) {
             logger.log(Level.WARNING, "PlaceholderAPI is installed but not compatible", exception)
+        }
+    }
+
+    private fun registerBlueMap(landService: LandService) {
+        try {
+            blueMap = BlueMapLayer(landService, scheduler, config, logger).also { it.start() }
+            logger.info("Showing lands on BlueMap")
+        } catch (exception: LinkageError) {
+            logger.log(Level.WARNING, "BlueMap is installed but not compatible", exception)
         }
     }
 
@@ -347,6 +361,7 @@ class LandClaimPlugin : JavaPlugin() {
         updates?.close()
         inactivity?.close()
         guiMenus?.close()
+        blueMap?.close()
         lands?.close()
         audit?.close()
         database?.close()

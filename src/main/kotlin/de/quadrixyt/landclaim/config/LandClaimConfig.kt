@@ -50,6 +50,8 @@ data class LandClaimConfig(
     val bulkClaims: BulkClaimSettings = BulkClaimSettings(),
     @Comment("Lands of players who have not been online for a long time are released automatically.")
     val inactivity: InactivitySettings = InactivitySettings(),
+    @Comment("Lands on the BlueMap web map, if BlueMap is installed.")
+    val blueMap: BlueMapSettings = BlueMapSettings(),
     @Comment("Animated particle borders shown with /claim map.")
     val visualization: VisualizationSettings = VisualizationSettings(),
     val audit: AuditSettings = AuditSettings(),
@@ -310,6 +312,25 @@ data class InactivitySettings(
     @Comment("Owners with this permission never lose their lands (checked through LuckPerms for offline players).")
     val exemptPermission: String = "landclaim.inactivity.exempt",
     val checkInterval: Duration = Duration.ofHours(6),
+)
+
+data class BlueMapSettings(
+    val enabled: Boolean = true,
+    @Comment("Name of the layer in the BlueMap menu.")
+    @NotBlank
+    val label: String = "Lands",
+    val hiddenByDefault: Boolean = false,
+    @Comment("Height the areas are drawn at.")
+    @Range(min = -64.0, max = 320.0)
+    val height: Int = 64,
+    @Comment("Give every owner its own colour; otherwise 'color' is used for all lands.")
+    val colorByOwner: Boolean = true,
+    @Pattern("#[0-9a-fA-F]{6}")
+    val color: String = "#3fb950",
+    @Range(min = 0.0, max = 1.0)
+    val fillOpacity: Double = 0.25,
+    val showMembers: Boolean = true,
+    val updateInterval: Duration = Duration.ofSeconds(5),
 )
 
 data class VisualizationSettings(
