@@ -5,14 +5,14 @@ import de.quadrixyt.landclaim.claim.Actor
 import de.quadrixyt.landclaim.claim.ClaimService
 import de.quadrixyt.landclaim.claim.LandRejection
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.model.ChunkPos
 import de.quadrixyt.landclaim.model.Land
 import de.quadrixyt.landclaim.model.LandFlag
+import de.quadrixyt.landclaim.model.LandHome
 import de.quadrixyt.landclaim.model.LandPermission
 import de.quadrixyt.landclaim.model.LandRole
 import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.permission.LandPermissionService
-import de.quadrixyt.landclaim.model.ChunkPos
-import de.quadrixyt.landclaim.model.LandHome
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import java.util.UUID
@@ -27,7 +27,8 @@ class LandActions(
 
     fun isAdmin(player: Player): Boolean = player.hasPermission(config().admin.managePermission)
 
-    fun can(player: Player, land: Land, permission: LandPermission): Boolean = isAdmin(player) || permissions.has(land, player.uniqueId, permission)
+    fun can(player: Player, land: Land, permission: LandPermission): Boolean =
+        isAdmin(player) || permissions.has(land, player.uniqueId, permission)
 
     fun rename(player: Player, landId: UUID, name: String): CompletableFuture<Land> {
         val clean = name.trim().replace(Regex("""\s+"""), " ")
@@ -56,7 +57,13 @@ class LandActions(
         }
     }
 
-    fun setMemberPermission(player: Player, landId: UUID, target: UUID, permission: LandPermission, allowed: Boolean?): CompletableFuture<Land> {
+    fun setMemberPermission(
+        player: Player,
+        landId: UUID,
+        target: UUID,
+        permission: LandPermission,
+        allowed: Boolean?,
+    ): CompletableFuture<Land> {
         val admin = isAdmin(player)
         return claims.modify(actor(player), landId, AuditAction.PERMISSION, "$target $permission=${allowed ?: "default"}") { land ->
             if (target !in land.members) throw LandRejection("members.not-member")
@@ -66,13 +73,32 @@ class LandActions(
             }
             val current = land.memberPermissions[target].orEmpty()
             val updated = if (allowed == null) current - permission else current + (permission to allowed)
-            land.copy(memberPermissions = if (updated.isEmpty()) land.memberPermissions - target else land.memberPermissions + (target to updated))
+            land.copy(
+                memberPermissions = if (updated.isEmpty()) {
+                    land.memberPermissions - target
+                } else {
+                    land.memberPermissions +
+                        (target to updated)
+                },
+            )
         }
     }
 
-    fun setRolePermission(player: Player, landId: UUID, role: LandRole, permission: LandPermission?, allowed: Boolean, reset: Boolean = false): CompletableFuture<Land> {
+    fun setRolePermission(
+        player: Player,
+        landId: UUID,
+        role: LandRole,
+        permission: LandPermission?,
+        allowed: Boolean,
+        reset: Boolean = false,
+    ): CompletableFuture<Land> {
         val admin = isAdmin(player)
-        return claims.modify(actor(player), landId, AuditAction.PERMISSION, "role $role ${if (reset) "reset" else "$permission=$allowed"}") { land ->
+        return claims.modify(
+            actor(player),
+            landId,
+            AuditAction.PERMISSION,
+            "role $role ${if (reset) "reset" else "$permission=$allowed"}",
+        ) { land ->
             if (!admin && !permissions.canEditRole(land, player.uniqueId, role)) throw LandRejection("roles.no-permission")
             if (reset) return@modify land.copy(rolePermissions = land.rolePermissions - role)
             requireNotNull(permission)
@@ -96,7 +122,11 @@ class LandActions(
     fun setSetting(player: Player, landId: UUID, setting: LandSetting, value: Boolean): CompletableFuture<Land> {
         val admin = isAdmin(player)
         return claims.modify(actor(player), landId, AuditAction.SETTING, "$setting=$value") { land ->
-            if (!admin && !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw LandRejection("settings.no-permission")
+            if (!admin &&
+                !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)
+            ) {
+                throw LandRejection("settings.no-permission")
+            }
             land.copy(settings = land.settings + (setting to value))
         }
     }
@@ -124,8 +154,17 @@ class LandActions(
         val admin = isAdmin(player)
         val home = LandHome(location.x, location.y, location.z, location.yaw, location.pitch)
         val chunk = ChunkPos.pack(location.blockX shr 4, location.blockZ shr 4)
-        return claims.modify(actor(player), landId, AuditAction.SETTING, "home ${location.blockX} ${location.blockY} ${location.blockZ}") { land ->
-            if (!admin && !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw LandRejection("settings.no-permission")
+        return claims.modify(
+            actor(player),
+            landId,
+            AuditAction.SETTING,
+            "home ${location.blockX} ${location.blockY} ${location.blockZ}",
+        ) { land ->
+            if (!admin &&
+                !permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)
+            ) {
+                throw LandRejection("settings.no-permission")
+            }
             if (land.world != location.world.uid || chunk !in land.chunks) throw LandRejection("home.outside")
             land.copy(home = home)
         }

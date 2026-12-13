@@ -9,9 +9,9 @@ import io.papermc.paper.event.player.PlayerOpenSignEvent
 import org.bukkit.block.Container
 import org.bukkit.block.DoubleChest
 import org.bukkit.entity.AbstractHorse
+import org.bukkit.entity.AbstractVillager
 import org.bukkit.entity.ChestBoat
 import org.bukkit.entity.Entity
-import org.bukkit.entity.AbstractVillager
 import org.bukkit.entity.Player
 import org.bukkit.entity.minecart.HopperMinecart
 import org.bukkit.entity.minecart.StorageMinecart
@@ -27,6 +27,7 @@ import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.block.EntityBlockFormEvent
 import org.bukkit.event.block.SignChangeEvent
 import org.bukkit.event.entity.EntityPlaceEvent
+import org.bukkit.event.entity.PlayerLeashEntityEvent
 import org.bukkit.event.hanging.HangingPlaceEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent
@@ -39,7 +40,6 @@ import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerShearEntityEvent
 import org.bukkit.event.player.PlayerTakeLecternBookEvent
-import org.bukkit.event.entity.PlayerLeashEntityEvent
 import org.bukkit.event.player.PlayerUnleashEntityEvent
 import org.bukkit.event.world.PortalCreateEvent
 
@@ -73,7 +73,9 @@ class PlayerProtectionListener(private val engine: ProtectionEngine, private val
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onBucketEmpty(event: PlayerBucketEmptyEvent) {
         val target = event.block
-        if (!engine.check(event.player, target, LandPermission.BUILD) || !engine.check(event.player, event.blockClicked, LandPermission.BUILD)) {
+        if (!engine.check(event.player, target, LandPermission.BUILD) ||
+            !engine.check(event.player, event.blockClicked, LandPermission.BUILD)
+        ) {
             event.isCancelled = true
         }
     }
@@ -130,7 +132,11 @@ class PlayerProtectionListener(private val engine: ProtectionEngine, private val
             Action.LEFT_CLICK_BLOCK -> {
                 val relative = block.getRelative(event.blockFace)
                 if (BlockCategories.isFire(relative.type) && !engine.check(player, relative, LandPermission.BREAK)) event.isCancelled = true
-                if (block.type == org.bukkit.Material.DRAGON_EGG && !engine.check(player, block, LandPermission.BREAK)) event.isCancelled = true
+                if (block.type == org.bukkit.Material.DRAGON_EGG &&
+                    !engine.check(player, block, LandPermission.BREAK)
+                ) {
+                    event.isCancelled = true
+                }
             }
             Action.PHYSICAL -> {
                 val land = engine.landAt(block)
@@ -213,7 +219,9 @@ class PlayerProtectionListener(private val engine: ProtectionEngine, private val
         val caught = event.caught ?: return
         val player = event.player
         val allowed = when {
-            caught is Player -> caught == player || (engine.flag(caught.location, LandFlag.PVP) && engine.flag(player.location, LandFlag.PVP))
+            caught is Player ->
+                caught == player ||
+                    (engine.flag(caught.location, LandFlag.PVP) && engine.flag(player.location, LandFlag.PVP))
             BlockCategories.isProtectedEntity(caught, config().protection.allowMonsterDamage) ->
                 engine.check(player, caught.location, LandPermission.ENTITIES)
             else -> true

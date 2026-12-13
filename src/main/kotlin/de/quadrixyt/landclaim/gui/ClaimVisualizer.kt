@@ -91,7 +91,15 @@ class ClaimVisualizer(
         }
     }
 
-    private fun outline(player: Player, ground: Ground, color: Particle.DustOptions, cx: Int, cz: Int, frame: Int, differs: (Int, Int) -> Boolean) {
+    private fun outline(
+        player: Player,
+        ground: Ground,
+        color: Particle.DustOptions,
+        cx: Int,
+        cz: Int,
+        frame: Int,
+        differs: (Int, Int) -> Boolean,
+    ) {
         val x0 = (cx shl 4).toDouble()
         val z0 = (cz shl 4).toDouble()
         val x1 = x0 + 16
@@ -145,7 +153,16 @@ class ClaimVisualizer(
         spawnParticle(type, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, data, true)
     }
 
-    private fun edge(player: Player, ground: Ground, color: Particle.DustOptions, ax: Double, az: Double, bx: Double, bz: Double, frame: Int) {
+    private fun edge(
+        player: Player,
+        ground: Ground,
+        color: Particle.DustOptions,
+        ax: Double,
+        az: Double,
+        bx: Double,
+        bz: Double,
+        frame: Int,
+    ) {
         val glow = glowFor(color)
         val steps = 32
         for (i in 0..steps) {

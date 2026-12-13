@@ -61,9 +61,12 @@ class Inspector(
         }
         val query = AuditQuery(
             world = block.world.uid,
-            minX = block.x, maxX = block.x,
-            minY = block.y, maxY = block.y,
-            minZ = block.z, maxZ = block.z,
+            minX = block.x,
+            maxX = block.x,
+            minY = block.y,
+            maxY = block.y,
+            minZ = block.z,
+            maxZ = block.z,
             limit = 8,
         )
         replies.handle(player, audit.query(query)) { entries ->

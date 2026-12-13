@@ -36,11 +36,24 @@ class ClaimService(
     private val config: () -> LandClaimConfig,
     private val logger: Logger,
 ) {
-    fun claim(actor: Actor, owner: UUID, ownerName: String, chunk: ChunkKey, limits: Limits, confirmed: Boolean): CompletableFuture<ClaimOutcome> =
+    fun claim(
+        actor: Actor,
+        owner: UUID,
+        ownerName: String,
+        chunk: ChunkKey,
+        limits: Limits,
+        confirmed: Boolean,
+    ): CompletableFuture<ClaimOutcome> =
         lands.mutate {
             index.landId(chunk)?.let { existing ->
                 val land = lands.land(existing)
-                throw if (land?.owner == owner) LandRejection("claim.already-own") else LandRejection("claim.already-claimed", mapOf("owner" to land?.owner))
+                throw if (land?.owner ==
+                    owner
+                ) {
+                    LandRejection("claim.already-own")
+                } else {
+                    LandRejection("claim.already-claimed", mapOf("owner" to land?.owner))
+                }
             }
             val adjacent = connectivity.adjacentLands(chunk.world, chunk.packed, owner)
             val usage = Usage(lands.landCount(owner), lands.chunkCount(owner))
@@ -116,7 +129,15 @@ class ClaimService(
             val remaining = land.chunks - chunk.packed
             if (remaining.isEmpty()) {
                 if (land.members.isNotEmpty() && !confirmed) {
-                    return@mutate Mutation.none(ClaimOutcome.Confirm("unclaim.confirm-delete", mapOf("land" to land.name, "members" to land.members.size)))
+                    return@mutate Mutation.none(
+                        ClaimOutcome.Confirm(
+                            "unclaim.confirm-delete",
+                            mapOf(
+                                "land" to land.name,
+                                "members" to land.members.size,
+                            ),
+                        ),
+                    )
                 }
                 return@mutate Mutation(
                     LandChangeSet(
@@ -132,7 +153,9 @@ class ClaimService(
             }
             val components = splits.components(remaining)
             if (components.size == 1) {
-                val updated = land.copy(chunks = remaining, anchor = splits.anchorFor(remaining, land.anchor)).let { it.copy(home = it.validHome()) }
+                val updated = land.copy(chunks = remaining, anchor = splits.anchorFor(remaining, land.anchor)).let {
+                    it.copy(home = it.validHome())
+                }
                 return@mutate Mutation(
                     LandChangeSet(
                         upserts = listOf(updated),
@@ -148,9 +171,25 @@ class ClaimService(
                 throw LandRejection("unclaim.split-limit", mapOf("parts" to components.size, "used" to owned, "limit" to limits.lands))
             }
             if (!confirmed) {
-                return@mutate Mutation.none(ClaimOutcome.Confirm("unclaim.confirm-split", mapOf("land" to land.name, "parts" to components.size)))
+                return@mutate Mutation.none(
+                    ClaimOutcome.Confirm(
+                        "unclaim.confirm-split",
+                        mapOf(
+                            "land" to land.name,
+                            "parts" to components.size,
+                        ),
+                    ),
+                )
             }
-            val plan = splits.plan(land, remaining, Instant.now(), lands.landsOf(land.owner).map { it.name }.toSet(), config().claims.nameLimit)
+            val plan = splits.plan(
+                land,
+                remaining,
+                Instant.now(),
+                lands.landsOf(land.owner).map {
+                    it.name
+                }.toSet(),
+                config().claims.nameLimit,
+            )
             val moves = HashMap<ChunkKey, Pair<UUID, UUID>>()
             plan.created.forEach { created -> created.chunks.forEach { moves[ChunkKey.of(land.world, it)] = land.id to created.id } }
             Mutation(
@@ -173,13 +212,22 @@ class ClaimService(
             LandChangeSet(
                 chunkRemovals = land.chunks.associate { ChunkKey.of(land.world, it) to land.id },
                 deletes = setOf(land.id),
-                audit = listOf(record(actor, AuditAction.LAND_DELETE, land.anchorKey(), land.id, "'${land.name}' with ${land.size} chunks")),
+                audit = listOf(
+                    record(actor, AuditAction.LAND_DELETE, land.anchorKey(), land.id, "'${land.name}' with ${land.size} chunks"),
+                ),
             ),
             ClaimOutcome.Done("unclaim.deleted", mapOf("land" to land.name), null),
         )
     }
 
-    fun transfer(actor: Actor, landId: UUID, newOwner: UUID, newOwnerName: String, targetLimits: Limits, force: Boolean): CompletableFuture<ClaimOutcome> =
+    fun transfer(
+        actor: Actor,
+        landId: UUID,
+        newOwner: UUID,
+        newOwnerName: String,
+        targetLimits: Limits,
+        force: Boolean,
+    ): CompletableFuture<ClaimOutcome> =
         lands.mutate {
             val land = lands.land(landId) ?: throw LandRejection("land.not-found")
             if (!force && land.owner != actor.uuid) throw LandRejection("transfer.not-owner")
@@ -208,12 +256,23 @@ class ClaimService(
                 val plan = merges.plan(adjacent + transferred, emptySet(), config().claims.mergeMemberPolicy)
                 Mutation(
                     mergeChanges(plan, listOf(audit), actor, land.anchorKey()),
-                    ClaimOutcome.Done("transfer.merged", mapOf("land" to land.name, "player" to newOwnerName, "target" to plan.result.name), plan.result, plan.report),
+                    ClaimOutcome.Done(
+                        "transfer.merged",
+                        mapOf("land" to land.name, "player" to newOwnerName, "target" to plan.result.name),
+                        plan.result,
+                        plan.report,
+                    ),
                 )
             }
         }
 
-    fun modify(actor: Actor, landId: UUID, action: AuditAction, details: String, change: (Land) -> Land): CompletableFuture<Land> = lands.mutate {
+    fun modify(
+        actor: Actor,
+        landId: UUID,
+        action: AuditAction,
+        details: String,
+        change: (Land) -> Land,
+    ): CompletableFuture<Land> = lands.mutate {
         val land = lands.land(landId) ?: throw LandRejection("land.not-found")
         val updated = change(land)
         require(updated.id == land.id && updated.chunks == land.chunks && updated.world == land.world && updated.owner == land.owner) {
@@ -222,7 +281,10 @@ class ClaimService(
         if (updated == land) {
             Mutation.none(land)
         } else {
-            Mutation(LandChangeSet(upserts = listOf(updated), audit = listOf(record(actor, action, land.anchorKey(), land.id, details))), updated)
+            Mutation(
+                LandChangeSet(upserts = listOf(updated), audit = listOf(record(actor, action, land.anchorKey(), land.id, details))),
+                updated,
+            )
         }
     }
 
@@ -242,7 +304,15 @@ class ClaimService(
         if (!again) return CompletableFuture.completedFuture(count)
         return lands.mutate {
             val split = lands.all().firstOrNull { !connectivity.isConnected(it.chunks) } ?: return@mutate Mutation.none(false)
-            val plan = splits.plan(split, split.chunks, Instant.now(), lands.landsOf(split.owner).map { it.name }.toSet(), config().claims.nameLimit)
+            val plan = splits.plan(
+                split,
+                split.chunks,
+                Instant.now(),
+                lands.landsOf(split.owner).map {
+                    it.name
+                }.toSet(),
+                config().claims.nameLimit,
+            )
             val moves = HashMap<ChunkKey, Pair<UUID, UUID>>()
             plan.created.forEach { created -> created.chunks.forEach { moves[ChunkKey.of(split.world, it)] = split.id to created.id } }
             logger.warning("Repairing land ${split.id}: its chunks form ${plan.created.size + 1} separate areas")
@@ -260,7 +330,11 @@ class ClaimService(
     private fun repeatMerges(count: Int): CompletableFuture<Int> = lands.mutate {
         val group = touchingGroup() ?: return@mutate Mutation.none(false)
         val plan = merges.plan(group, emptySet(), MergeMemberPolicy.UNION)
-        logger.warning("Repairing lands ${group.joinToString { it.id.toString() }}: they touch each other and are merged (${plan.report.describe()})")
+        logger.warning(
+            "Repairing lands ${group.joinToString {
+                it.id.toString()
+            }}: they touch each other and are merged (${plan.report.describe()})",
+        )
         Mutation(mergeChanges(plan, emptyList(), Actor.SYSTEM, plan.result.anchorKey()), true)
     }.thenCompose { merged -> if (merged) repeatMerges(count + 1) else CompletableFuture.completedFuture(count) }
 
@@ -289,7 +363,10 @@ class ClaimService(
         val taken = lands.landsOf(owner).map { it.name }.toSet()
         var number = taken.size + 1
         while (true) {
-            val name = config().claims.defaultName.replace("{player}", ownerName).replace("{number}", number.toString()).take(config().claims.nameLimit)
+            val name = config().claims.defaultName.replace(
+                "{player}",
+                ownerName,
+            ).replace("{number}", number.toString()).take(config().claims.nameLimit)
             if (name !in taken) return name
             number++
         }
@@ -307,5 +384,4 @@ class ClaimService(
         landId = land,
         details = details,
     )
-
 }

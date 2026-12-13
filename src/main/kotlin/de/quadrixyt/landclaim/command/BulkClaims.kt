@@ -78,7 +78,14 @@ class BulkClaims(
             busy.remove(player.uniqueId)
             return messages.actionBar(player, key)
         }
-        val future = claims.claim(Actor(player.uniqueId, player.name), player.uniqueId, player.name, chunk, limits.limits(player), confirmed = false)
+        val future = claims.claim(
+            Actor(player.uniqueId, player.name),
+            player.uniqueId,
+            player.name,
+            chunk,
+            limits.limits(player),
+            confirmed = false,
+        )
         future.whenComplete { outcome, error ->
             busy.remove(player.uniqueId)
             when {
@@ -92,7 +99,13 @@ class BulkClaims(
                         replies.failure(player, error)
                     }
                 }
-                outcome is ClaimOutcome.Done -> messages.actionBar(player, "auto.claimed", "x" to chunk.x, "z" to chunk.z, "land" to (outcome.land?.name ?: ""))
+                outcome is ClaimOutcome.Done -> messages.actionBar(
+                    player,
+                    "auto.claimed",
+                    "x" to chunk.x,
+                    "z" to chunk.z,
+                    "land" to (outcome.land?.name ?: ""),
+                )
                 outcome is ClaimOutcome.Confirm -> messages.send(player, "auto.needs-confirm", "x" to chunk.x, "z" to chunk.z)
             }
         }
@@ -110,7 +123,9 @@ class BulkClaims(
     fun radius(player: Player, radius: Int, onStart: (Int) -> Unit): CompletableFuture<Summary> {
         val center = ChunkKey.of(player.location)
         rules.check(player, center)?.let { return CompletableFuture.failedFuture(LandRejection(it)) }
-        val square = (-radius..radius).flatMap { dx -> (-radius..radius).map { dz -> ChunkKey(center.world, center.x + dx, center.z + dz) } }
+        val square = (-radius..radius).flatMap { dx ->
+            (-radius..radius).map { dz -> ChunkKey(center.world, center.x + dx, center.z + dz) }
+        }
             .filter { rules.check(player, it) == null }
             .sortedBy { (it.x - center.x) * (it.x - center.x) + (it.z - center.z) * (it.z - center.z) }
         val playerLimits = limits.limits(player)
@@ -118,7 +133,9 @@ class BulkClaims(
         val free = square.filter { lands.landAt(it) == null }
         val room = if (playerLimits.bypass || playerLimits.chunks < 0) free.size else (playerLimits.chunks - used).coerceAtLeast(0)
         if (free.isNotEmpty() && room == 0) {
-            return CompletableFuture.failedFuture(LandRejection("limit.chunks-reached", mapOf("used" to used, "limit" to playerLimits.chunks)))
+            return CompletableFuture.failedFuture(
+                LandRejection("limit.chunks-reached", mapOf("used" to used, "limit" to playerLimits.chunks)),
+            )
         }
         val allowed = free.take(room).toSet()
         val summary = Summary(overLimit = free.size - allowed.size, limit = playerLimits.chunks)
@@ -127,7 +144,13 @@ class BulkClaims(
         return next(player, chunks, 0, playerLimits, summary)
     }
 
-    private fun next(player: Player, chunks: List<ChunkKey>, index: Int, playerLimits: Limits, summary: Summary): CompletableFuture<Summary> {
+    private fun next(
+        player: Player,
+        chunks: List<ChunkKey>,
+        index: Int,
+        playerLimits: Limits,
+        summary: Summary,
+    ): CompletableFuture<Summary> {
         if (index >= chunks.size || summary.stopped != null) return CompletableFuture.completedFuture(summary)
         val chunk = chunks[index]
         val existing = lands.landAt(chunk)

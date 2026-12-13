@@ -1,8 +1,8 @@
 package de.quadrixyt.landclaim.claim
 
 import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.storage.SqlDialect
 import de.quadrixyt.landclaim.model.Land
+import de.quadrixyt.landclaim.storage.SqlDialect
 import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.storage.Database
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
@@ -45,7 +45,9 @@ class InactivityService(
         if (!config().inactivity.enabled) return
         database.updateAsync(
             dialect.upsert("lc_players", listOf("player", "name", "last_seen"), "player", listOf("name", "last_seen")),
-            player.uniqueId.toString(), player.name, System.currentTimeMillis(),
+            player.uniqueId.toString(),
+            player.name,
+            System.currentTimeMillis(),
         ).exceptionally { error ->
             logger.log(Level.FINE, "Could not record activity of ${player.name}", error)
             0
@@ -69,7 +71,9 @@ class InactivityService(
                             logger.log(Level.WARNING, "Could not release inactive land ${candidate.land.name}", error)
                             count
                         } else {
-                            logger.info("Released land '${candidate.land.name}' of ${candidate.land.owner}: inactive since ${candidate.lastSeen}")
+                            logger.info(
+                                "Released land '${candidate.land.name}' of ${candidate.land.owner}: inactive since ${candidate.lastSeen}",
+                            )
                             count + 1
                         }
                     }

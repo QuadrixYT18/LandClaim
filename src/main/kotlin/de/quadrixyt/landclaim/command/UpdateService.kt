@@ -64,7 +64,9 @@ class UpdateService(
             when (result) {
                 is UpdateResult.Available -> {
                     if (previous !is UpdateResult.Available || previous.latestVersion != result.latestVersion) {
-                        logger.info("A new LandClaim version is available: ${result.latestVersion} (installed $version): ${result.releaseUrl}")
+                        logger.info(
+                            "A new LandClaim version is available: ${result.latestVersion} (installed $version): ${result.releaseUrl}",
+                        )
                     }
                     sender?.let { notify(it, result) }
                 }

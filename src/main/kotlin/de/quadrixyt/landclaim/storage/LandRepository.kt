@@ -27,10 +27,14 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
     fun syncNotices(after: Long, serverId: String): List<Pair<Long, UUID>> = database.query(
         "SELECT id, land_id FROM lc_sync_log WHERE id > ? AND server_id <> ? ORDER BY id LIMIT 5000",
         { it.getLong("id") to it.uuid("land_id") },
-        after, serverId,
+        after,
+        serverId,
     )
 
-    fun purgeSyncLog(before: Long): Int = database.update("DELETE FROM lc_sync_log WHERE created_at < ?" + dialect.deleteLimit(10000), before)
+    fun purgeSyncLog(before: Long): Int = database.update(
+        "DELETE FROM lc_sync_log WHERE created_at < ?" + dialect.deleteLimit(10000),
+        before,
+    )
 
     private fun load(session: SqlSession, ids: Collection<UUID>?): List<Land> {
         val filter = ids?.joinToString(", ", " WHERE land_id IN (", ")") { "?" } ?: ""
@@ -81,44 +85,46 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
         }, *parameters)
         val settings = HashMap<UUID, MutableMap<LandSetting, Boolean>>()
         session.query("SELECT land_id, setting, value FROM lc_settings$filter", { row ->
-            row.enumOrNull<LandSetting>("setting")?.let { settings.getOrPut(row.uuid("land_id")) { HashMap() }[it] = row.getBoolean("value") }
+            row.enumOrNull<LandSetting>("setting")?.let {
+                settings.getOrPut(row.uuid("land_id")) { HashMap() }[it] = row.getBoolean("value")
+            }
         }, *parameters)
 
         return session.query(
             "SELECT id, owner, world, name, anchor_x, anchor_z, created_at, version, home_x, home_y, home_z, home_yaw, home_pitch " +
                 "FROM lc_lands$landFilter",
             { row ->
-            val id = row.uuid("id")
-            val world = row.uuid("world")
-            val landChunks = chunks[id].orEmpty()
-            if (chunkWorlds[id].orEmpty().any { it != world }) {
-                throw IllegalStateException("Land $id has chunks in another world than its own; refusing to load inconsistent data")
-            }
-            val owner = row.uuid("owner")
-            var anchor = ChunkPos.pack(row.getInt("anchor_x"), row.getInt("anchor_z"))
-            if (landChunks.isNotEmpty() && anchor !in landChunks) {
-                anchor = landChunks.minWith(ChunkPos.ORDER)
-                logger.warning("Anchor of land $id was not one of its chunks; using ${ChunkPos.format(anchor)}")
-            }
-            Land(
-                id = id,
-                owner = owner,
-                world = world,
-                name = row.getString("name"),
-                createdAt = Instant.ofEpochMilli(row.getLong("created_at")),
-                anchor = anchor,
-                chunks = landChunks.toSet(),
-                members = members[id].orEmpty().filterKeys { it != owner },
-                rolePermissions = customRoles[id].orEmpty().mapValues { it.value.toSet() },
-                memberPermissions = memberPermissions[id].orEmpty().filterKeys { it != owner }.mapValues { it.value.toMap() },
-                flags = flags[id].orEmpty().toMap(),
-                settings = settings[id].orEmpty().toMap(),
-                version = row.getLong("version"),
-                home = row.getDouble("home_x").takeUnless { row.wasNull() }?.let { x ->
-                    LandHome(x, row.getDouble("home_y"), row.getDouble("home_z"), row.getFloat("home_yaw"), row.getFloat("home_pitch"))
-                },
-                bans = bans[id].orEmpty().filter { it != owner }.toSet(),
-            )
+                val id = row.uuid("id")
+                val world = row.uuid("world")
+                val landChunks = chunks[id].orEmpty()
+                if (chunkWorlds[id].orEmpty().any { it != world }) {
+                    throw IllegalStateException("Land $id has chunks in another world than its own; refusing to load inconsistent data")
+                }
+                val owner = row.uuid("owner")
+                var anchor = ChunkPos.pack(row.getInt("anchor_x"), row.getInt("anchor_z"))
+                if (landChunks.isNotEmpty() && anchor !in landChunks) {
+                    anchor = landChunks.minWith(ChunkPos.ORDER)
+                    logger.warning("Anchor of land $id was not one of its chunks; using ${ChunkPos.format(anchor)}")
+                }
+                Land(
+                    id = id,
+                    owner = owner,
+                    world = world,
+                    name = row.getString("name"),
+                    createdAt = Instant.ofEpochMilli(row.getLong("created_at")),
+                    anchor = anchor,
+                    chunks = landChunks.toSet(),
+                    members = members[id].orEmpty().filterKeys { it != owner },
+                    rolePermissions = customRoles[id].orEmpty().mapValues { it.value.toSet() },
+                    memberPermissions = memberPermissions[id].orEmpty().filterKeys { it != owner }.mapValues { it.value.toMap() },
+                    flags = flags[id].orEmpty().toMap(),
+                    settings = settings[id].orEmpty().toMap(),
+                    version = row.getLong("version"),
+                    home = row.getDouble("home_x").takeUnless { row.wasNull() }?.let { x ->
+                        LandHome(x, row.getDouble("home_y"), row.getDouble("home_z"), row.getFloat("home_yaw"), row.getFloat("home_pitch"))
+                    },
+                    bans = bans[id].orEmpty().filter { it != owner }.toSet(),
+                )
             },
             *parameters,
         )
@@ -142,7 +148,11 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
         changes.chunkMoves.forEach { (chunk, move) ->
             val updated = session.update(
                 "UPDATE lc_chunks SET land_id = ? WHERE world = ? AND x = ? AND z = ? AND land_id = ?",
-                move.second.toString(), chunk.world.toString(), chunk.x, chunk.z, move.first.toString(),
+                move.second.toString(),
+                chunk.world.toString(),
+                chunk.x,
+                chunk.z,
+                move.first.toString(),
             )
             if (updated != 1) throw ConcurrentLandModificationException("Chunk $chunk is no longer part of land ${move.first}")
         }
@@ -168,7 +178,10 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
     private fun removeChunk(session: SqlSession, chunk: ChunkKey, land: UUID) {
         val removed = session.update(
             "DELETE FROM lc_chunks WHERE world = ? AND x = ? AND z = ? AND land_id = ?",
-            chunk.world.toString(), chunk.x, chunk.z, land.toString(),
+            chunk.world.toString(),
+            chunk.x,
+            chunk.z,
+            land.toString(),
         )
         if (removed != 1) throw ConcurrentLandModificationException("Chunk $chunk is not claimed by land $land")
     }
@@ -177,8 +190,8 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
         val id = land.id.toString()
         val version = if (land.version == 0L) {
             session.update(
-                "INSERT INTO lc_lands (id, owner, world, name, anchor_x, anchor_z, created_at, version, home_x, home_y, home_z, home_yaw, " +
-                    "home_pitch) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
+                "INSERT INTO lc_lands (id, owner, world, name, anchor_x, anchor_z, created_at, version, " +
+                    "home_x, home_y, home_z, home_yaw, home_pitch) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
                 id, land.owner.toString(), land.world.toString(), land.name,
                 ChunkPos.x(land.anchor), ChunkPos.z(land.anchor), land.createdAt.toEpochMilli(),
                 land.home?.x, land.home?.y, land.home?.z, land.home?.yaw, land.home?.pitch,
@@ -202,7 +215,14 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
         session.update("DELETE FROM lc_flags WHERE land_id = ?", id)
         session.update("DELETE FROM lc_settings WHERE land_id = ?", id)
         session.update("DELETE FROM lc_bans WHERE land_id = ?", id)
-        if (land.bans.isNotEmpty()) session.batch("INSERT INTO lc_bans (land_id, player) VALUES (?, ?)", land.bans.map { listOf(id, it.toString()) })
+        if (land.bans.isNotEmpty()) {
+            session.batch(
+                "INSERT INTO lc_bans (land_id, player) VALUES (?, ?)",
+                land.bans.map {
+                    listOf(id, it.toString())
+                },
+            )
+        }
         if (land.members.isNotEmpty()) {
             session.batch(
                 "INSERT INTO lc_members (land_id, player, role) VALUES (?, ?, ?)",
@@ -224,12 +244,21 @@ class LandRepository(private val database: Database, private val dialect: SqlDia
             session.batch("INSERT INTO lc_member_permissions (land_id, player, permission, allowed) VALUES (?, ?, ?, ?)", memberRows)
         }
         if (land.flags.isNotEmpty()) {
-            session.batch("INSERT INTO lc_flags (land_id, flag, value) VALUES (?, ?, ?)", land.flags.map { listOf(id, it.key.name, it.value) })
+            session.batch(
+                "INSERT INTO lc_flags (land_id, flag, value) VALUES (?, ?, ?)",
+                land.flags.map {
+                    listOf(id, it.key.name, it.value)
+                },
+            )
         }
         if (land.settings.isNotEmpty()) {
-            session.batch("INSERT INTO lc_settings (land_id, setting, value) VALUES (?, ?, ?)", land.settings.map { listOf(id, it.key.name, it.value) })
+            session.batch(
+                "INSERT INTO lc_settings (land_id, setting, value) VALUES (?, ?, ?)",
+                land.settings.map {
+                    listOf(id, it.key.name, it.value)
+                },
+            )
         }
         return version
     }
-
 }

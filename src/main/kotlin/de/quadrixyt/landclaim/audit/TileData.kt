@@ -58,7 +58,10 @@ object TileData {
                 state.patterns.forEach { pattern ->
                     val entry = JsonObject()
                     entry.addProperty("color", pattern.color.name)
-                    entry.addProperty("pattern", RegistryAccess.registryAccess().getRegistry(RegistryKey.BANNER_PATTERN).getKey(pattern.pattern)?.asString())
+                    entry.addProperty(
+                        "pattern",
+                        RegistryAccess.registryAccess().getRegistry(RegistryKey.BANNER_PATTERN).getKey(pattern.pattern)?.asString(),
+                    )
                     patterns.add(entry)
                 }
                 json.add("patterns", patterns)
@@ -100,7 +103,12 @@ object TileData {
                         if (index < 4) signSide.line(index, components.deserialize(line.asString))
                     }
                     sideData.get("glowing")?.asBoolean?.let { signSide.isGlowingText = it }
-                    sideData.get("color")?.asString?.let { color -> runCatching { DyeColor.valueOf(color) }.getOrNull()?.let { signSide.color = it } }
+                    sideData.get("color")?.asString?.let { color ->
+                        runCatching { DyeColor.valueOf(color) }.getOrNull()?.let {
+                            signSide.color =
+                                it
+                        }
+                    }
                 }
             }
             is Banner -> {
@@ -117,11 +125,18 @@ object TileData {
                 val name = json.get("profile-name")?.asString
                 if (id != null || name != null) {
                     val profile = Bukkit.createProfile(id, name)
-                    json.get("textures")?.asString?.let { profile.setProperty(ProfileProperty("textures", it, json.get("signature")?.asString)) }
+                    json.get("textures")?.asString?.let {
+                        profile.setProperty(ProfileProperty("textures", it, json.get("signature")?.asString))
+                    }
                     state.setPlayerProfile(profile)
                 }
             }
-            is CreatureSpawner -> json.get("spawned")?.asString?.let { type -> runCatching { EntityType.valueOf(type) }.getOrNull()?.let { state.spawnedType = it } }
+            is CreatureSpawner -> json.get("spawned")?.asString?.let { type ->
+                runCatching { EntityType.valueOf(type) }.getOrNull()?.let {
+                    state.spawnedType =
+                        it
+                }
+            }
             is CommandBlock -> json.get("command")?.asString?.let { state.setCommand(it) }
             is DecoratedPot -> json.getAsJsonObject("sherds")?.entrySet()?.forEach { (side, material) ->
                 val potSide = runCatching { DecoratedPot.Side.valueOf(side) }.getOrNull() ?: return@forEach
@@ -144,5 +159,4 @@ object TileData {
         is BrushableBlock -> state.item != null && !state.item.type.isAir
         else -> false
     }
-
 }

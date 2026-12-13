@@ -107,9 +107,27 @@ class ClaimCommand(private val context: ClaimContext) {
     private fun report(player: Player, report: MergeReport) {
         if (!report.hasDifferences) return
         messages.send(player, "merge.report-header", "primary" to report.primary.name, "merged" to report.merged.joinToString { it.name })
-        if (report.differingFlags.isNotEmpty()) messages.send(player, "merge.report-flags", "flags" to report.differingFlags.joinToString { it.name })
-        if (report.differingSettings.isNotEmpty()) messages.send(player, "merge.report-settings", "settings" to report.differingSettings.joinToString { it.name })
-        if (report.differingRoles.isNotEmpty()) messages.send(player, "merge.report-roles", "roles" to report.differingRoles.joinToString { it.name })
+        if (report.differingFlags.isNotEmpty()) {
+            messages.send(
+                player,
+                "merge.report-flags",
+                "flags" to report.differingFlags.joinToString { it.name },
+            )
+        }
+        if (report.differingSettings.isNotEmpty()) {
+            messages.send(
+                player,
+                "merge.report-settings",
+                "settings" to report.differingSettings.joinToString { it.name },
+            )
+        }
+        if (report.differingRoles.isNotEmpty()) {
+            messages.send(
+                player,
+                "merge.report-roles",
+                "roles" to report.differingRoles.joinToString { it.name },
+            )
+        }
         if (report.droppedMembers.isNotEmpty()) {
             messages.send(player, "merge.report-dropped", "players" to report.droppedMembers.keys.joinToString { Messages.name(it) })
         }
@@ -117,7 +135,11 @@ class ClaimCommand(private val context: ClaimContext) {
             messages.send(player, "merge.report-conflicts", "players" to report.roleConflicts.joinToString { Messages.name(it) })
         }
         if (report.droppedMemberPermissions.isNotEmpty()) {
-            messages.send(player, "merge.report-permissions", "players" to report.droppedMemberPermissions.joinToString { Messages.name(it) })
+            messages.send(
+                player,
+                "merge.report-permissions",
+                "players" to report.droppedMemberPermissions.joinToString { Messages.name(it) },
+            )
         }
     }
 
@@ -151,7 +173,9 @@ class ClaimCommand(private val context: ClaimContext) {
         val max = context.config().bulkClaims.maxRadius
         if (radius > max) throw CommandException("radius.too-large", mapOf("max" to max))
         val size = radius * 2 + 1
-        val future = context.bulk.radius(player, radius) { count -> messages.send(player, "radius.started", "size" to size, "count" to count) }
+        val future = context.bulk.radius(player, radius) { count ->
+            messages.send(player, "radius.started", "size" to size, "count" to count)
+        }
         context.replies.handle(player, future) { summary ->
             messages.send(player, "radius.done", "claimed" to summary.claimed, "owned" to summary.owned, "foreign" to summary.foreign)
             if (summary.overLimit > 0) messages.send(player, "radius.over-limit", "count" to summary.overLimit, "limit" to summary.limit)
@@ -230,8 +254,16 @@ class ClaimCommand(private val context: ClaimContext) {
         val land = here(player)
         if (!context.actions.can(player, land, LandPermission.MANAGE_MEMBERS)) throw CommandException("bans.no-permission")
         if (target == player || land.role(target.uniqueId) != LandRole.VISITOR) throw CommandException("kick.not-visitor")
-        if (context.engine.isBypassing(target) || target.hasPermission(context.config().admin.managePermission)) throw CommandException("kick.protected")
-        if (context.lands.landAt(ChunkKey.of(target.location))?.id != land.id) throw CommandException("kick.not-inside", mapOf("player" to target.name))
+        if (context.engine.isBypassing(target) ||
+            target.hasPermission(context.config().admin.managePermission)
+        ) {
+            throw CommandException("kick.protected")
+        }
+        if (context.lands.landAt(ChunkKey.of(target.location))?.id !=
+            land.id
+        ) {
+            throw CommandException("kick.not-inside", mapOf("player" to target.name))
+        }
         context.scheduler.entity(target, { eject(target, land, "kick.you-were-kicked") })
         messages.send(player, "kick.done", "player" to target.name, "land" to land.name)
     }
@@ -266,7 +298,10 @@ class ClaimCommand(private val context: ClaimContext) {
                 "created" to dates.format(land.createdAt),
                 "anchor" to ChunkPos.format(land.anchor),
                 "id" to land.id.toString(),
-                "flags" to LandFlag.entries.filter { context.permissions.flag(land, it) }.joinToString(", ") { it.name.lowercase() }.ifEmpty { "-" },
+                "flags" to
+                    LandFlag.entries.filter {
+                        context.permissions.flag(land, it)
+                    }.joinToString(", ") { it.name.lowercase() }.ifEmpty { "-" },
             ),
         )
         if (role != LandRole.VISITOR || land.setting(LandSetting.PUBLIC_MEMBER_LIST) || context.actions.isAdmin(player)) {
@@ -337,7 +372,13 @@ class ClaimCommand(private val context: ClaimContext) {
     @Subcommand("rename")
     fun rename(@Sender player: Player, @Greedy name: String) {
         val land = target(player)
-        context.replies.handle(player, context.actions.rename(player, land.id, name)) { messages.send(player, "rename.done", "land" to it.name) }
+        context.replies.handle(player, context.actions.rename(player, land.id, name)) {
+            messages.send(
+                player,
+                "rename.done",
+                "land" to it.name,
+            )
+        }
     }
 
     @Subcommand("trust")
@@ -345,7 +386,13 @@ class ClaimCommand(private val context: ClaimContext) {
         val land = target(player)
         val chosen = role ?: LandRole.MEMBER
         context.replies.handle(player, context.actions.setMember(player, land.id, target.uniqueId, chosen)) {
-            messages.send(player, "members.trusted", "player" to (target.name ?: target.uniqueId), "land" to it.name, "role" to chosen.name.lowercase())
+            messages.send(
+                player,
+                "members.trusted",
+                "player" to (target.name ?: target.uniqueId),
+                "land" to it.name,
+                "role" to chosen.name.lowercase(),
+            )
             target.player?.let { online -> messages.send(online, "members.trusted-target", "land" to it.name, "owner" to player.name) }
         }
     }
@@ -361,7 +408,10 @@ class ClaimCommand(private val context: ClaimContext) {
     @Subcommand("members")
     fun members(@Sender player: Player) {
         val land = target(player)
-        if (land.role(player.uniqueId) == LandRole.VISITOR && !land.setting(LandSetting.PUBLIC_MEMBER_LIST) && !context.actions.isAdmin(player)) {
+        if (land.role(player.uniqueId) == LandRole.VISITOR &&
+            !land.setting(LandSetting.PUBLIC_MEMBER_LIST) &&
+            !context.actions.isAdmin(player)
+        ) {
             throw CommandException("members.no-access")
         }
         context.menus.openMembers(player, land.id)
@@ -396,7 +446,10 @@ class ClaimCommand(private val context: ClaimContext) {
             context.limits.limits(target.uniqueId).whenComplete { limits, error ->
                 if (error != null) return@whenComplete context.replies.failure(player, error)
                 if (limits == null) return@whenComplete messages.send(player, "transfer.target-unknown-limits", "player" to name)
-                context.replies.handle(player, context.claims.transfer(Actor(player.uniqueId, player.name), land.id, target.uniqueId, name, limits, force = false)) { outcome ->
+                context.replies.handle(
+                    player,
+                    context.claims.transfer(Actor(player.uniqueId, player.name), land.id, target.uniqueId, name, limits, force = false),
+                ) { outcome ->
                     if (outcome is ClaimOutcome.Done) {
                         messages.send(player, outcome.key, outcome.placeholders)
                         outcome.report?.let { report(player, it) }
@@ -428,7 +481,11 @@ class ClaimCommand(private val context: ClaimContext) {
     fun history(@Sender player: Player, @Optional @Range(min = 1.0, max = 1000.0) page: Int?) {
         val land = target(player)
         val admin = context.rollback.isAdmin(player)
-        if (!admin && !context.permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw CommandException("history.no-access")
+        if (!admin &&
+            !context.permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)
+        ) {
+            throw CommandException("history.no-access")
+        }
         val number = page ?: 1
         val query = AuditQuery(land = land.id, limit = 10, offset = (number - 1) * 10)
         context.replies.handle(player, context.audit.query(query)) { entries ->
@@ -526,7 +583,13 @@ class ClaimCommand(private val context: ClaimContext) {
     @Permission("landclaim.admin")
     fun adminUnclaim(@Sender player: Player) {
         val chunk = ChunkKey.of(player.location)
-        val future = context.claims.unclaim(Actor(player.uniqueId, player.name), chunk, Limits(-1, -1, bypass = true), force = true, confirmed = true)
+        val future = context.claims.unclaim(
+            Actor(player.uniqueId, player.name),
+            chunk,
+            Limits(-1, -1, bypass = true),
+            force = true,
+            confirmed = true,
+        )
         context.replies.handle(player, future) { if (it is ClaimOutcome.Done) messages.send(player, it.key, it.placeholders) }
     }
 
@@ -548,7 +611,14 @@ class ClaimCommand(private val context: ClaimContext) {
     fun adminTransfer(@Sender player: Player, target: OfflinePlayer) {
         val land = target(player)
         val name = target.name ?: target.uniqueId.toString()
-        val future = context.claims.transfer(Actor(player.uniqueId, player.name), land.id, target.uniqueId, name, Limits(-1, -1, bypass = true), force = true)
+        val future = context.claims.transfer(
+            Actor(player.uniqueId, player.name),
+            land.id,
+            target.uniqueId,
+            name,
+            Limits(-1, -1, bypass = true),
+            force = true,
+        )
         context.replies.handle(player, future) { outcome ->
             if (outcome is ClaimOutcome.Done) {
                 messages.send(player, outcome.key, outcome.placeholders)
@@ -562,7 +632,11 @@ class ClaimCommand(private val context: ClaimContext) {
     fun adminLimits(@Sender sender: CommandSender, target: OfflinePlayer) {
         val usage = context.limits.usage(target.uniqueId)
         context.replies.handle(sender, context.limits.limits(target.uniqueId)) { limits ->
-            if (limits == null) return@handle messages.send(sender, "transfer.target-unknown-limits", "player" to (target.name ?: target.uniqueId))
+            if (limits ==
+                null
+            ) {
+                return@handle messages.send(sender, "transfer.target-unknown-limits", "player" to (target.name ?: target.uniqueId))
+            }
             messages.send(
                 sender,
                 "admin.limits",
@@ -617,7 +691,8 @@ class ClaimCommand(private val context: ClaimContext) {
     private fun here(player: Player): Land = context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
 
     private fun target(player: Player): Land =
-        context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
+        context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location))
+            ?: throw CommandException("land.none-here")
 
     private fun managed(player: Player, permission: LandPermission): Land {
         val land = target(player)
@@ -652,7 +727,9 @@ class UnclaimCommand(private val context: ClaimContext) {
                 is ClaimOutcome.Confirm -> {
                     context.messages.send(player, outcome.key, outcome.placeholders)
                     context.messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)
-                    context.confirmations.request(player.uniqueId) { context.scheduler.entity(player, { run(player, chunk, confirmed = true) }) }
+                    context.confirmations.request(player.uniqueId) {
+                        context.scheduler.entity(player, { run(player, chunk, confirmed = true) })
+                    }
                 }
             }
         }

@@ -21,7 +21,7 @@ class Replies(private val messages: Messages, private val logger: Logger) {
     }
 
     fun failure(audience: Audience, error: Throwable) {
-        val cause = if (error is CompletionException && error.cause != null) error.cause!! else error
+        val cause = (error as? CompletionException)?.cause ?: error
         when (cause) {
             is LandRejection -> messages.send(audience, cause.key, cause.placeholders)
             is ConcurrentLandModificationException -> {

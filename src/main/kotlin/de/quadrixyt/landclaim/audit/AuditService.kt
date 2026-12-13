@@ -149,7 +149,7 @@ class AuditService(
                 try {
                     repository.insert(batch)
                 } catch (exception: RuntimeException) {
-                                batch.asReversed().forEach(queue::offerFirst)
+                    batch.asReversed().forEach(queue::offerFirst)
                     logger.log(Level.WARNING, "Could not write ${batch.size} audit entries; retrying later: ${exception.message}")
                     return
                 }
@@ -204,4 +204,3 @@ data class ActorInfo(val uuid: UUID?, val name: String) {
         val ENVIRONMENT = ActorInfo(null, "#environment")
     }
 }
-

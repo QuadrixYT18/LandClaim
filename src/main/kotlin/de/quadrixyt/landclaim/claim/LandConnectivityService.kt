@@ -24,7 +24,11 @@ class LandConnectivityService(private val index: ClaimIndex, private val lands: 
             }
             result += component
         }
-        return result.sortedWith(compareByDescending<Set<Long>> { it.size }.thenComparator { a, b -> ChunkPos.ORDER.compare(a.minWith(ChunkPos.ORDER), b.minWith(ChunkPos.ORDER)) })
+        return result.sortedWith(
+            compareByDescending<Set<Long>> {
+                it.size
+            }.thenComparator { a, b -> ChunkPos.ORDER.compare(a.minWith(ChunkPos.ORDER), b.minWith(ChunkPos.ORDER)) },
+        )
     }
 
     fun isConnected(chunks: Set<Long>): Boolean = chunks.size <= 1 || components(chunks).size == 1

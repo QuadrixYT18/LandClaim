@@ -38,8 +38,8 @@ import org.bukkit.event.hanging.HangingBreakByEntityEvent
 import org.bukkit.event.hanging.HangingBreakEvent
 import org.bukkit.event.raid.RaidTriggerEvent
 import org.bukkit.event.vehicle.VehicleDamageEvent
-import org.bukkit.event.weather.LightningStrikeEvent
 import org.bukkit.event.vehicle.VehicleDestroyEvent
+import org.bukkit.event.weather.LightningStrikeEvent
 import org.bukkit.potion.PotionEffect
 
 class EntityProtectionListener(private val engine: ProtectionEngine, private val config: () -> LandClaimConfig) : Listener {
@@ -70,7 +70,15 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
         if (!BlockCategories.isProtectedEntity(victim, config().protection.allowMonsterDamage)) return true
         val land = engine.landAt(victim.location) ?: return true
         if (attacker != null) {
-            return if (notify) engine.check(attacker, land, LandPermission.ENTITIES) else engine.canPlayer(attacker, land, LandPermission.ENTITIES)
+            return if (notify) {
+                engine.check(
+                    attacker,
+                    land,
+                    LandPermission.ENTITIES,
+                )
+            } else {
+                engine.canPlayer(attacker, land, LandPermission.ENTITIES)
+            }
         }
         if (isExplosive(damager)) {
             return engine.flag(land, LandFlag.EXPLOSIONS) && engine.canAffect(engine.origin(damager), victim.location)
@@ -80,8 +88,11 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
     }
 
     private fun isExplosive(entity: Entity): Boolean =
-        entity is org.bukkit.entity.Explosive || entity is org.bukkit.entity.TNTPrimed || entity is Creeper ||
-            entity is org.bukkit.entity.EnderCrystal || entity is org.bukkit.entity.minecart.ExplosiveMinecart
+        entity is org.bukkit.entity.Explosive ||
+            entity is org.bukkit.entity.TNTPrimed ||
+            entity is Creeper ||
+            entity is org.bukkit.entity.EnderCrystal ||
+            entity is org.bukkit.entity.minecart.ExplosiveMinecart
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onHangingBreakByEntity(event: HangingBreakByEntityEvent) {
@@ -165,7 +176,9 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
         }
     }
 
-    private fun exempt(entity: Entity): Boolean = config().protection.mobGriefingExempt.any { it.equals(entity.type.name, ignoreCase = true) }
+    private fun exempt(entity: Entity): Boolean = config().protection.mobGriefingExempt.any {
+        it.equals(entity.type.name, ignoreCase = true)
+    }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onEntityInteract(event: EntityInteractEvent) {
@@ -173,7 +186,11 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
         val block = event.block
         val player = engine.responsiblePlayer(entity)
         val allowed = when {
-            player != null -> engine.canPlayer(player, block, if (BlockCategories.isTrampleTarget(block.type)) LandPermission.BREAK else LandPermission.REDSTONE) &&
+            player != null -> engine.canPlayer(
+                player,
+                block,
+                if (BlockCategories.isTrampleTarget(block.type)) LandPermission.BREAK else LandPermission.REDSTONE,
+            ) &&
                 (!BlockCategories.isTrampleTarget(block.type) || engine.flag(block, LandFlag.CROP_TRAMPLE))
             BlockCategories.isTrampleTarget(block.type) -> engine.flag(block, LandFlag.CROP_TRAMPLE)
             entity is Projectile -> engine.canAffect(engine.origin(entity), block.location)
@@ -224,7 +241,10 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
             }
             return
         }
-        val mob = entity is Creeper || entity is Wither || entity is WitherSkull || entity is EnderDragon ||
+        val mob = entity is Creeper ||
+            entity is Wither ||
+            entity is WitherSkull ||
+            entity is EnderDragon ||
             (entity is Projectile && entity.shooter is LivingEntity && entity.shooter !is Player)
         filter(event.blockList(), sourceLand, mob)
     }
@@ -240,7 +260,9 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
             val key = de.quadrixyt.landclaim.model.ChunkPos.pack(block.x shr 4, block.z shr 4)
             !cache.getOrPut(key) {
                 val land = engine.landAt(block)
-                engine.flag(land, LandFlag.EXPLOSIONS) && engine.canAffect(source, land) && (!mob || engine.flag(land, LandFlag.MOB_GRIEFING))
+                engine.flag(land, LandFlag.EXPLOSIONS) &&
+                    engine.canAffect(source, land) &&
+                    (!mob || engine.flag(land, LandFlag.MOB_GRIEFING))
             }
         }
     }
@@ -253,14 +275,15 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
             event.isCancelled = true
             return
         }
-        val player = engine.responsiblePlayer(event.primingEntity)
+        val primingEntity = event.primingEntity
+        val primingBlock = event.primingBlock
+        val player = engine.responsiblePlayer(primingEntity)
         val allowed = when {
             player != null -> engine.check(player, land, LandPermission.BUILD)
-            event.primingBlock != null -> engine.canAffect(event.primingBlock!!, block)
-            event.primingEntity != null -> engine.canAffect(engine.origin(event.primingEntity!!), block.location)
+            primingBlock != null -> engine.canAffect(primingBlock, block)
+            primingEntity != null -> engine.canAffect(engine.origin(primingEntity), block.location)
             else -> true
         }
         if (!allowed) event.isCancelled = true
     }
-
 }

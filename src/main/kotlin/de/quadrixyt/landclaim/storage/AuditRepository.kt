@@ -96,7 +96,10 @@ class AuditRepository(private val database: Database, private val dialect: SqlDi
         return session.query("SELECT * FROM lc_audit $where ORDER BY id $order LIMIT ? OFFSET ?", ::entry, *parameters.toTypedArray())
     }
 
-    fun purge(before: Instant): Int = database.update("DELETE FROM lc_audit WHERE created_at < ?" + dialect.deleteLimit(50000), before.toEpochMilli())
+    fun purge(before: Instant): Int = database.update(
+        "DELETE FROM lc_audit WHERE created_at < ?" + dialect.deleteLimit(50000),
+        before.toEpochMilli(),
+    )
 
     companion object {
         fun entry(row: ResultSet): AuditEntry = AuditEntry(

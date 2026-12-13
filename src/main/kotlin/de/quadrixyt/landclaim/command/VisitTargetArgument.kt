@@ -12,12 +12,14 @@ import org.bukkit.entity.Player
 
 data class VisitTarget(val player: OfflinePlayer)
 
-/** Owner of a land to visit; suggests owners of public lands, online or not. */
 class VisitTargetArgument(private val server: Server, private val lands: LandService) : ArgumentType<VisitTarget> {
     override val valueType: Class<VisitTarget> get() = VisitTarget::class.java
 
     override fun parse(input: String, source: CommandSource): VisitTarget =
-        VisitTarget(server.getPlayerExact(input) ?: server.getOfflinePlayerIfCached(input) ?: throw CommandException("player.unknown", mapOf("player" to input)))
+        VisitTarget(
+            server.getPlayerExact(input) ?: server.getOfflinePlayerIfCached(input)
+                ?: throw CommandException("player.unknown", mapOf("player" to input)),
+        )
 
     override fun suggest(input: String, source: CommandSource): List<String> {
         val viewer = source.unwrap(Player::class.java)?.uniqueId

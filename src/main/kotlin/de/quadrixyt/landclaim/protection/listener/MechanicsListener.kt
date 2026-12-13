@@ -4,6 +4,7 @@ import de.quadrixyt.landclaim.model.LandFlag
 import de.quadrixyt.landclaim.model.LandPermission
 import de.quadrixyt.landclaim.protection.BlockCategories
 import de.quadrixyt.landclaim.protection.ProtectionEngine
+import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
@@ -17,7 +18,6 @@ import org.bukkit.event.block.BlockDispenseArmorEvent
 import org.bukkit.event.block.BlockDispenseEvent
 import org.bukkit.event.block.BlockFromToEvent
 import org.bukkit.event.block.BlockIgniteEvent
-import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent
 import org.bukkit.event.block.BlockPhysicsEvent
 import org.bukkit.event.block.BlockPistonExtendEvent
 import org.bukkit.event.block.BlockPistonRetractEvent
@@ -63,18 +63,20 @@ class MechanicsListener(private val engine: ProtectionEngine) : Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onIgnite(event: BlockIgniteEvent) {
         val block = event.block
-        val player = event.player ?: engine.responsiblePlayer(event.ignitingEntity)
+        val ignitingBlock = event.ignitingBlock
+        val ignitingEntity = event.ignitingEntity
+        val player = event.player ?: engine.responsiblePlayer(ignitingEntity)
         val allowed = when (event.cause) {
             BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL, BlockIgniteEvent.IgniteCause.FIREBALL, BlockIgniteEvent.IgniteCause.ARROW ->
                 when {
                     player != null -> engine.check(player, block, LandPermission.BUILD)
-                    event.ignitingBlock != null -> engine.canAffect(event.ignitingBlock!!, block) && engine.flag(block, LandFlag.FIRE_SPREAD)
-                    event.ignitingEntity != null -> engine.canAffect(engine.origin(event.ignitingEntity!!), block.location) &&
+                    ignitingBlock != null -> engine.canAffect(ignitingBlock, block) && engine.flag(block, LandFlag.FIRE_SPREAD)
+                    ignitingEntity != null -> engine.canAffect(engine.origin(ignitingEntity), block.location) &&
                         engine.flag(block, LandFlag.FIRE_SPREAD)
                     else -> engine.flag(block, LandFlag.FIRE_SPREAD)
                 }
             BlockIgniteEvent.IgniteCause.SPREAD, BlockIgniteEvent.IgniteCause.LAVA ->
-                engine.flag(block, LandFlag.FIRE_SPREAD) && (event.ignitingBlock?.let { engine.canAffect(it, block) } ?: true)
+                engine.flag(block, LandFlag.FIRE_SPREAD) && (ignitingBlock?.let { engine.canAffect(it, block) } ?: true)
             else -> engine.flag(block, LandFlag.FIRE_SPREAD) || player?.let { engine.canPlayer(it, block, LandPermission.BUILD) } == true
         }
         if (!allowed) event.isCancelled = true

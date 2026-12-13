@@ -14,7 +14,10 @@ import de.quadrixyt.qavlen.storage.DatabaseType
 import de.quadrixyt.qavlen.updater.UpdateChannel
 import java.time.Duration
 
-@Configuration("LandClaim configuration", "All values are validated on load; an invalid file is rejected and the previous values stay active.")
+@Configuration(
+    "LandClaim configuration",
+    "All values are validated on load; an invalid file is rejected and the previous values stay active.",
+)
 data class LandClaimConfig(
     @Comment("Default language for console and players whose client language has no translation (de or en).")
     @Pattern("de|en")
@@ -81,10 +84,23 @@ data class LandClaimConfig(
         roles[LandRole.VISITOR].orEmpty().filter { it.management }.forEach {
             add(ConfigViolation("roles.VISITOR", "visitors cannot receive the management permission $it"))
         }
-        if (roles.containsKey(LandRole.OWNER)) add(ConfigViolation("roles.OWNER", "the owner always has every permission and cannot be configured"))
-        if (rollback.batchSize > audit.batchSize * 10) add(ConfigViolation("rollback.batch-size", "is unreasonably large compared to audit.batch-size"))
+        if (roles.containsKey(
+                LandRole.OWNER,
+            )
+        ) {
+            add(ConfigViolation("roles.OWNER", "the owner always has every permission and cannot be configured"))
+        }
+        if (rollback.batchSize >
+            audit.batchSize * 10
+        ) {
+            add(ConfigViolation("rollback.batch-size", "is unreasonably large compared to audit.batch-size"))
+        }
         if (sync.interval.isNegative || sync.interval.toMillis() < 250) add(ConfigViolation("sync.interval", "must be at least 250ms"))
-        if (updateChecker.enabled && updateChecker.project.isBlank()) add(ConfigViolation("update-checker.project", "must be set when the update checker is enabled"))
+        if (updateChecker.enabled &&
+            updateChecker.project.isBlank()
+        ) {
+            add(ConfigViolation("update-checker.project", "must be set when the update checker is enabled"))
+        }
     }
 
     companion object {
@@ -239,7 +255,9 @@ data class AdminSettings(
     val rollbackPermission: String = "landclaim.admin.rollback",
     @Comment("Permission to join while claims could not be loaded (lockdown).")
     val lockdownBypassPermission: String = "landclaim.admin.lockdown",
-    @Comment("If claims cannot be loaded on startup: keep the server in lockdown (no joins, no world changes) instead of running unprotected.")
+    @Comment(
+        "If claims cannot be loaded on startup: keep the server in lockdown (no joins, no world changes) instead of running unprotected.",
+    )
     val lockdownOnLoadFailure: Boolean = true,
 )
 

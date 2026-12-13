@@ -5,6 +5,8 @@ import de.quadrixyt.landclaim.message.Messages
 import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.protection.ProtectionEngine
 import de.quadrixyt.landclaim.protection.ProtectionState
+import de.quadrixyt.qavlen.paper.SafeTeleport
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -13,8 +15,6 @@ import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.event.vehicle.VehicleMoveEvent
-import org.bukkit.entity.Player
-import de.quadrixyt.qavlen.paper.SafeTeleport
 
 class SessionListener(
     private val engine: ProtectionEngine,
@@ -32,9 +32,9 @@ class SessionListener(
         }
         onJoin(player)
         val here = engine.landAt(player.location)
-        if (!engine.mayEnter(player, here)) {
+        if (here != null && !engine.mayEnter(player, here)) {
             SafeTeleport.teleport(player, player.world.spawnLocation)
-            messages.send(player, "land.entry-denied-join", "land" to here!!.name)
+            messages.send(player, "land.entry-denied-join", "land" to here.name)
         }
     }
 
@@ -63,10 +63,10 @@ class SessionListener(
             -> Unit
             else -> return
         }
-        val target = engine.landAt(event.to)
+        val target = engine.landAt(event.to) ?: return
         if (!engine.mayEnter(event.player, target)) {
             event.isCancelled = true
-            messages.actionBar(event.player, denial(event.player, target!!), "land" to target.name)
+            messages.actionBar(event.player, denial(event.player, target), "land" to target.name)
         }
     }
 
@@ -81,7 +81,12 @@ class SessionListener(
             val player = passenger as? Player ?: continue
             if (engine.mayEnter(player, target)) continue
             event.vehicle.removePassenger(player)
-            player.teleportAsync(from.clone().apply { yaw = player.location.yaw; pitch = player.location.pitch })
+            player.teleportAsync(
+                from.clone().apply {
+                    yaw = player.location.yaw
+                    pitch = player.location.pitch
+                },
+            )
             messages.actionBar(player, denial(player, target), "land" to target.name)
         }
     }

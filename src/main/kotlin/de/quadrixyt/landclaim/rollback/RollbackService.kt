@@ -252,8 +252,9 @@ class RollbackService(
             landScope = true
         }
         val location = player?.location
-        val land = if (landScope) {
-            val here = lands.landAt(location!!.world.uid, location.blockX shr 4, location.blockZ shr 4) ?: throw RollbackRejection("land.none-here")
+        val land = if (landScope && player != null && location != null) {
+            val here = lands.landAt(location.world.uid, location.blockX shr 4, location.blockZ shr 4)
+                ?: throw RollbackRejection("land.none-here")
             if (!admin && here.owner != player.uniqueId) throw RollbackRejection("rollback.not-owner")
             here
         } else {

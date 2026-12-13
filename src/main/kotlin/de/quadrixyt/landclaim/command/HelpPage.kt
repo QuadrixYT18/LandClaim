@@ -81,7 +81,9 @@ object HelpPage {
             overview.forEach { line(sender, messages, it) }
         } else {
             messages.send(sender, "help.topic-title", "topic" to messages.render(sender, "help.topic.${topic.name.lowercase()}"))
-            topics.getValue(topic).filter { it.permission == null || sender.hasPermission(it.permission) }.forEach { line(sender, messages, it) }
+            topics.getValue(topic).filter {
+                it.permission == null || sender.hasPermission(it.permission)
+            }.forEach { line(sender, messages, it) }
         }
         sender.sendMessage(Component.empty())
         sender.sendMessage(buttons(sender, messages, topic))
@@ -90,7 +92,12 @@ object HelpPage {
     private fun line(sender: CommandSender, messages: Messages, entry: Entry) {
         val hasArguments = '<' in entry.usage || '[' in entry.usage
         val suggestion = entry.usage.substringBefore(" <").substringBefore(" [") + if (hasArguments) " " else ""
-        val line = messages.render(sender, "help.entry", "usage" to entry.usage, "description" to messages.render(sender, "help.description.${entry.key}"))
+        val line = messages.render(
+            sender,
+            "help.entry",
+            "usage" to entry.usage,
+            "description" to messages.render(sender, "help.description.${entry.key}"),
+        )
         sender.sendMessage(
             line.clickEvent(ClickEvent.suggestCommand(suggestion))
                 .hoverEvent(HoverEvent.showText(messages.render(sender, "help.hover", "command" to suggestion.trim()))),

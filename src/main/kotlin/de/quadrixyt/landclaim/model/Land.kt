@@ -36,7 +36,10 @@ data class Land(
 
     fun anchorKey(): ChunkKey = ChunkKey.of(world, anchor)
 
-    fun validHome(): LandHome? = home?.takeIf { ChunkPos.pack(kotlin.math.floor(it.x).toInt() shr 4, kotlin.math.floor(it.z).toInt() shr 4) in chunks }
+    fun validHome(): LandHome? = home?.takeIf {
+        ChunkPos.pack(kotlin.math.floor(it.x).toInt() shr 4, kotlin.math.floor(it.z).toInt() shr 4) in
+            chunks
+    }
 
     companion object {
         val PRIMARY_ORDER: Comparator<Land> = compareBy<Land>({ it.createdAt }, { it.id })

@@ -9,12 +9,13 @@ class RollbackConflictDetector(private val database: Database) {
     data class Position(val world: UUID, val x: Int, val y: Int, val z: Int)
 
     fun laterChanges(planned: List<AuditEntry>): Set<Position> {
-        val blockEntries = planned.filter { it.record.action.blockChange && it.record.world != null }
+        val blockEntries = planned.filter { it.record.action.blockChange }
         if (blockEntries.isEmpty()) return emptySet()
         val plannedIds = planned.mapTo(HashSet()) { it.id }
         val newestByPosition = HashMap<Position, Long>()
         blockEntries.forEach { entry ->
-            val position = Position(entry.record.world!!, entry.record.x, entry.record.y, entry.record.z)
+            val world = entry.record.world ?: return@forEach
+            val position = Position(world, entry.record.x, entry.record.y, entry.record.z)
             newestByPosition.merge(position, entry.id, ::maxOf)
         }
         val conflicts = HashSet<Position>()
@@ -35,5 +36,4 @@ class RollbackConflictDetector(private val database: Database) {
         }
         return conflicts
     }
-
 }

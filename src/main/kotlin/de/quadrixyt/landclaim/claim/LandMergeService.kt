@@ -19,8 +19,12 @@ data class MergeReport(
     val droppedMemberPermissions: Set<UUID>,
 ) {
     val hasDifferences: Boolean
-        get() = differingFlags.isNotEmpty() || differingSettings.isNotEmpty() || differingRoles.isNotEmpty() ||
-            droppedMembers.isNotEmpty() || roleConflicts.isNotEmpty() || droppedMemberPermissions.isNotEmpty()
+        get() = differingFlags.isNotEmpty() ||
+            differingSettings.isNotEmpty() ||
+            differingRoles.isNotEmpty() ||
+            droppedMembers.isNotEmpty() ||
+            roleConflicts.isNotEmpty() ||
+            droppedMemberPermissions.isNotEmpty()
 
     fun describe(): String = buildList {
         add("primary=${primary.name}(${primary.id})")

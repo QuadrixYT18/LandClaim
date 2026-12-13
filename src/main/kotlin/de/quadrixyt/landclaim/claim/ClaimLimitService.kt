@@ -49,7 +49,8 @@ class ClaimLimitService(
 
     fun limits(uuid: UUID): CompletableFuture<Limits?> {
         plugin.server.getPlayer(uuid)?.let { return CompletableFuture.completedFuture(limits(it)) }
-        val lookup = offlineLookup?.takeIf { config().limits.useLuckPermsForOfflinePlayers } ?: return CompletableFuture.completedFuture(null)
+        val lookup =
+            offlineLookup?.takeIf { config().limits.useLuckPermsForOfflinePlayers } ?: return CompletableFuture.completedFuture(null)
         return lookup.permissions(uuid).thenApply { map ->
             val granted = map.filterValues { it }.keys.map { it.lowercase() }
             val check = { node: String -> map[node.lowercase()] == true }

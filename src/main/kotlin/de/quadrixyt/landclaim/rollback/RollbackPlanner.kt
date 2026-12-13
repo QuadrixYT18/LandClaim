@@ -43,11 +43,12 @@ class RollbackPlanner(
         val entries = found.take(max).reversed()
         val (restorable, logOnly) = entries.partition { entry ->
             val record = entry.record
-            record.restorability != Restorability.NONE && when {
-                record.action == AuditAction.ENTITY_PLACE -> record.after != null
-                record.action.entityChange -> record.before != null
-                else -> true
-            }
+            record.restorability != Restorability.NONE &&
+                when {
+                    record.action == AuditAction.ENTITY_PLACE -> record.after != null
+                    record.action.entityChange -> record.before != null
+                    else -> true
+                }
         }
         val conflicting = conflicts.laterChanges(restorable)
 
@@ -94,7 +95,17 @@ class RollbackPlanner(
                 actor = record.actor,
             )
         }
-        return summarize(request, rows, restorable.count { it.record.restorability == Restorability.PARTIAL }, conflictCount, logOnly.size, truncated, null)
+        return summarize(
+            request,
+            rows,
+            restorable.count {
+                it.record.restorability == Restorability.PARTIAL
+            },
+            conflictCount,
+            logOnly.size,
+            truncated,
+            null,
+        )
     }
 
     fun planUndo(job: RollbackJob, request: RollbackRequest): RollbackPlan {

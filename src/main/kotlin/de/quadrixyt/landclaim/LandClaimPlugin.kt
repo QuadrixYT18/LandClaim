@@ -12,17 +12,17 @@ import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.LandSplitService
 import de.quadrixyt.landclaim.command.BulkClaims
 import de.quadrixyt.landclaim.command.ClaimCommand
-import de.quadrixyt.landclaim.command.ClaimRules
-import de.quadrixyt.landclaim.command.LandNameArgument
-import de.quadrixyt.landclaim.command.VisitTargetArgument
-import de.quadrixyt.landclaim.command.Teleports
 import de.quadrixyt.landclaim.command.ClaimContext
+import de.quadrixyt.landclaim.command.ClaimRules
 import de.quadrixyt.landclaim.command.Confirmations
 import de.quadrixyt.landclaim.command.LandActions
+import de.quadrixyt.landclaim.command.LandNameArgument
 import de.quadrixyt.landclaim.command.OfflinePlayerArgument
 import de.quadrixyt.landclaim.command.Replies
+import de.quadrixyt.landclaim.command.Teleports
 import de.quadrixyt.landclaim.command.UnclaimCommand
 import de.quadrixyt.landclaim.command.UpdateService
+import de.quadrixyt.landclaim.command.VisitTargetArgument
 import de.quadrixyt.landclaim.config.LandClaimConfig
 import de.quadrixyt.landclaim.gui.ClaimVisualizer
 import de.quadrixyt.landclaim.gui.LandMenus
@@ -44,7 +44,6 @@ import de.quadrixyt.landclaim.storage.LandRepository
 import de.quadrixyt.landclaim.storage.RollbackRepository
 import de.quadrixyt.landclaim.storage.Schema
 import de.quadrixyt.landclaim.storage.SqlDialect
-import de.quadrixyt.qavlen.storage.DatabaseType
 import de.quadrixyt.qavlen.adventure.AdventureMessages
 import de.quadrixyt.qavlen.commands.CommandDispatcher
 import de.quadrixyt.qavlen.config.ConfigException
@@ -55,6 +54,7 @@ import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.serialization.Configs
 import de.quadrixyt.qavlen.serialization.TypedConfig
 import de.quadrixyt.qavlen.storage.Database
+import de.quadrixyt.qavlen.storage.DatabaseType
 import org.bukkit.command.CommandSender
 import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
@@ -113,7 +113,10 @@ class LandClaimPlugin : JavaPlugin() {
             val applied = Schema.migrate(db, dialect)
             if (applied.isNotEmpty()) logger.info("Applied database migrations $applied")
             val auditRepository = AuditRepository(db, dialect)
-            val landService = LandService(index, LandRepository(db, dialect, logger), auditRepository, db, logger, { config().debug.logMutations }, { config().sync })
+            val landService =
+                LandService(index, LandRepository(db, dialect, logger), auditRepository, db, logger, {
+                    config().debug.logMutations
+                }, { config().sync })
             lands = landService
             val loaded = landService.load()
             logger.info("Loaded $loaded lands with ${index.size} chunks")
@@ -153,10 +156,17 @@ class LandClaimPlugin : JavaPlugin() {
         return builder.connect()
     }
 
-    private fun start(db: Database, landService: LandService, index: ClaimIndex, permissions: LandPermissionService, auditRepository: AuditRepository) {
+    private fun start(
+        db: Database,
+        landService: LandService,
+        index: ClaimIndex,
+        permissions: LandPermissionService,
+        auditRepository: AuditRepository,
+    ) {
         engine.attach(landService)
         val connectivity = LandConnectivityService(index, landService)
-        val claims = ClaimService(landService, index, connectivity, LandMergeService(permissions), LandSplitService(connectivity), config, logger)
+        val claims =
+            ClaimService(landService, index, connectivity, LandMergeService(permissions), LandSplitService(connectivity), config, logger)
         val limits = ClaimLimitService(this, landService, config)
         val inactivityService = InactivityService(db, sqlDialect, landService, claims, limits, scheduler, config, logger)
         inactivity = inactivityService
@@ -203,7 +213,8 @@ class LandClaimPlugin : JavaPlugin() {
         guiMenus = paperMenus
         val teleports = Teleports(server, scheduler, messages, config)
         val visualizer = ClaimVisualizer(landService, scheduler, config)
-        val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, teleports, visualizer, config)
+        val menus =
+            LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, teleports, visualizer, config)
         val context = ClaimContext(
             lands = landService,
             claims = claims,
@@ -266,7 +277,16 @@ class LandClaimPlugin : JavaPlugin() {
 
     private fun registerPlaceholders(landService: LandService, limits: ClaimLimitService) {
         try {
-            if (LandClaimExpansion(this, landService, limits, engine, messages).register()) logger.info("Registered PlaceholderAPI placeholders")
+            if (LandClaimExpansion(
+                    this,
+                    landService,
+                    limits,
+                    engine,
+                    messages,
+                ).register()
+            ) {
+                logger.info("Registered PlaceholderAPI placeholders")
+            }
         } catch (exception: LinkageError) {
             logger.log(Level.WARNING, "PlaceholderAPI is installed but not compatible", exception)
         }

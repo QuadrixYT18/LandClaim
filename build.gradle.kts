@@ -2,6 +2,7 @@ plugins {
     kotlin("jvm") version "2.4.21"
     id("com.google.devtools.ksp") version "2.3.14"
     id("com.gradleup.shadow") version "9.6.1"
+    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
 }
 
 group = "de.quadrixyt"
@@ -33,7 +34,12 @@ dependencies {
 }
 
 tasks.processResources {
-    val properties = mapOf("version" to project.version, "kotlinVersion" to kotlinVersion, "mariadbVersion" to mariadbVersion, "sqliteVersion" to sqliteVersion)
+    val properties = mapOf(
+        "version" to project.version,
+        "kotlinVersion" to kotlinVersion,
+        "mariadbVersion" to mariadbVersion,
+        "sqliteVersion" to sqliteVersion,
+    )
     inputs.properties(properties)
     filesMatching("plugin.yml") { expand(properties) }
 }

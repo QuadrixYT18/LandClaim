@@ -1,6 +1,7 @@
 package de.quadrixyt.landclaim.rollback
 
 import de.quadrixyt.landclaim.audit.AuditService
+import de.quadrixyt.landclaim.audit.TileData
 import de.quadrixyt.landclaim.config.LandClaimConfig
 import de.quadrixyt.landclaim.storage.ContainerMode
 import de.quadrixyt.landclaim.storage.EntryState
@@ -8,22 +9,21 @@ import de.quadrixyt.landclaim.storage.JobStatus
 import de.quadrixyt.landclaim.storage.RollbackJob
 import de.quadrixyt.landclaim.storage.RollbackRepository
 import de.quadrixyt.landclaim.storage.RollbackRow
-import de.quadrixyt.qavlen.paper.PaperScheduler
-import de.quadrixyt.landclaim.audit.TileData
 import de.quadrixyt.landclaim.storage.RowKind
+import de.quadrixyt.qavlen.paper.PaperScheduler
 import org.bukkit.Chunk
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.Server
+import org.bukkit.World
 import org.bukkit.attribute.Attribute
+import org.bukkit.block.Block
+import org.bukkit.block.Container
 import org.bukkit.entity.Entity
 import org.bukkit.entity.ItemFrame
 import org.bukkit.entity.LivingEntity
-import org.bukkit.inventory.InventoryHolder
-import org.bukkit.Server
-import org.bukkit.World
-import org.bukkit.block.Block
-import org.bukkit.block.Container
 import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import java.time.Duration
 import java.util.UUID
@@ -112,7 +112,9 @@ class RollbackExecutor(
     private data class ChunkRef(val world: UUID, val x: Int, val z: Int)
 
     private fun applyInChunk(chunk: ChunkRef, rows: List<RollbackRow>): CompletableFuture<List<RollbackRow>> {
-        val world = server.getWorld(chunk.world) ?: return CompletableFuture.completedFuture(rows.map { it.result(EntryState.FAILED, "WORLD_MISSING") })
+        val world =
+            server.getWorld(chunk.world)
+                ?: return CompletableFuture.completedFuture(rows.map { it.result(EntryState.FAILED, "WORLD_MISSING") })
         val result = CompletableFuture<List<RollbackRow>>()
         world.getChunkAtAsync(chunk.x, chunk.z).whenComplete { loaded, error ->
             if (error != null) {
@@ -135,7 +137,10 @@ class RollbackExecutor(
 
     private fun apply(world: World, chunk: Chunk, rows: List<RollbackRow>): List<RollbackRow> {
         val results = ArrayList<RollbackRow>(rows.size)
-        rows.filter { it.isBlock }.groupBy { Triple(it.x, it.y, it.z) }.values.forEach { group -> results += applyBlock(world, group.sortedBy { it.auditId }) }
+        rows.filter { it.isBlock }.groupBy { Triple(it.x, it.y, it.z) }.values.forEach { group ->
+            results +=
+                applyBlock(world, group.sortedBy { it.auditId })
+        }
         // after blocks, so item frames etc. have something to hang on
         rows.filter { it.isEntity }.sortedBy { it.auditId }.forEach { results += applyEntity(world, chunk, it) }
         rows.filter { it.isContainer }.forEach { results += applyContainer(world, it) }
@@ -182,7 +187,8 @@ class RollbackExecutor(
         entity is ItemFrame -> entity.item.type != Material.AIR
         entity is InventoryHolder && entity.inventory.contents.any { it != null && !it.type.isAir } -> true
         entity is LivingEntity -> entity.equipment?.armorContents?.any { it != null && !it.type.isAir } == true ||
-            entity.equipment?.itemInMainHand?.type?.isAir == false || entity.equipment?.itemInOffHand?.type?.isAir == false
+            entity.equipment?.itemInMainHand?.type?.isAir == false ||
+            entity.equipment?.itemInOffHand?.type?.isAir == false
         else -> false
     }
 
@@ -217,12 +223,19 @@ class RollbackExecutor(
     private fun applyContainer(world: World, row: RollbackRow): RollbackRow {
         val block: Block = world.getBlockAt(row.x, row.y, row.z)
         val inventory: Inventory = (block.getState(false) as? Container)?.inventory ?: return row.result(EntryState.SKIPPED, "NO_CONTAINER")
-        val item = row.item?.let { runCatching { AuditService.decode(it) }.getOrNull() } ?: return row.result(EntryState.FAILED, "INVALID_ITEM")
+        val item =
+            row.item?.let { runCatching { AuditService.decode(it) }.getOrNull() } ?: return row.result(EntryState.FAILED, "INVALID_ITEM")
         val actor = row.actor?.let(server::getPlayer)
         return when (row.containerMode) {
             ContainerMode.TAKE_OUT -> {
                 val removed = remove(inventory, item, row.amount)
-                if (removed == 0) row.result(EntryState.SKIPPED, "ITEMS_GONE") else row.copy(state = EntryState.APPLIED, amount = removed, reason = null)
+                if (removed ==
+                    0
+                ) {
+                    row.result(EntryState.SKIPPED, "ITEMS_GONE")
+                } else {
+                    row.copy(state = EntryState.APPLIED, amount = removed, reason = null)
+                }
             }
             ContainerMode.PUT_BACK -> {
                 if (actor == null) return row.result(EntryState.SKIPPED, "ACTOR_OFFLINE")
@@ -231,7 +244,13 @@ class RollbackExecutor(
                 val leftover = add(inventory, item, confiscated)
                 if (leftover > 0) add(actor.inventory, item, leftover).let { rest -> if (rest > 0) dropAt(actor.location, item, rest) }
                 val moved = confiscated - leftover
-                if (moved == 0) row.result(EntryState.SKIPPED, "CONTAINER_FULL") else row.copy(state = EntryState.APPLIED, amount = moved, reason = null)
+                if (moved ==
+                    0
+                ) {
+                    row.result(EntryState.SKIPPED, "CONTAINER_FULL")
+                } else {
+                    row.copy(state = EntryState.APPLIED, amount = moved, reason = null)
+                }
             }
             ContainerMode.RESTORE_INTO -> {
                 val leftover = add(inventory, item, row.amount)
@@ -257,7 +276,13 @@ class RollbackExecutor(
             val stack = contents[slot] ?: continue
             if (!stack.isSimilar(item)) continue
             val take = minOf(remaining, stack.amount)
-            if (take == stack.amount) inventory.setItem(slot, null) else inventory.setItem(slot, stack.clone().apply { this.amount -= take })
+            if (take ==
+                stack.amount
+            ) {
+                inventory.setItem(slot, null)
+            } else {
+                inventory.setItem(slot, stack.clone().apply { this.amount -= take })
+            }
             remaining -= take
             if (remaining == 0) break
         }

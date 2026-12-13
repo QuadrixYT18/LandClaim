@@ -11,8 +11,6 @@ enum class SqlDialect {
     fun deleteLimit(rows: Int): String = if (this == SQLITE) "" else " LIMIT $rows"
 
     fun insertIgnore(): String = if (this == SQLITE) "INSERT OR IGNORE" else "INSERT IGNORE"
-
-    /** `INSERT` that replaces [update] columns of an existing row with the same [key]. */
     fun upsert(table: String, columns: List<String>, key: String, update: List<String>): String {
         val insert = "INSERT INTO $table (${columns.joinToString()}) VALUES (${columns.joinToString { "?" }})"
         return if (this == SQLITE) {

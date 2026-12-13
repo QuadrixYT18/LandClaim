@@ -130,7 +130,10 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
         val rows = database.query(
             "SELECT e.*, a.actor FROM lc_rollback_entries e LEFT JOIN lc_audit a ON a.id = e.audit_id " +
                 "WHERE e.job_id = ? AND e.state = ? ORDER BY e.world, e.x, e.z, e.y, e.audit_id LIMIT ?",
-            ::row, jobId, EntryState.PENDING.name, limit,
+            ::row,
+            jobId,
+            EntryState.PENDING.name,
+            limit,
         )
         if (rows.size < limit) return rows
         val last = rows.last()
@@ -139,7 +142,13 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
         return database.query(
             "SELECT e.*, a.actor FROM lc_rollback_entries e LEFT JOIN lc_audit a ON a.id = e.audit_id " +
                 "WHERE e.job_id = ? AND e.state = ? AND e.world = ? AND e.x = ? AND e.y = ? AND e.z = ? ORDER BY e.audit_id",
-            ::row, jobId, EntryState.PENDING.name, last.world.toString(), last.x, last.y, last.z,
+            ::row,
+            jobId,
+            EntryState.PENDING.name,
+            last.world.toString(),
+            last.x,
+            last.y,
+            last.z,
         )
     }
 
@@ -148,12 +157,17 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
             session.update(
                 "UPDATE lc_audit SET rolled_back_by = NULL WHERE rolled_back_by = ? AND id IN " +
                     "(SELECT audit_id FROM lc_rollback_entries WHERE job_id = ? AND state = ?)",
-                job.id, job.id, EntryState.PENDING.name,
+                job.id,
+                job.id,
+                EntryState.PENDING.name,
             )
         }
         val skipped = session.update(
             "UPDATE lc_rollback_entries SET state = ?, reason = ? WHERE job_id = ? AND state = ?",
-            EntryState.SKIPPED.name, "CANCELLED", job.id, EntryState.PENDING.name,
+            EntryState.SKIPPED.name,
+            "CANCELLED",
+            job.id,
+            EntryState.PENDING.name,
         )
         session.update("UPDATE lc_rollback_jobs SET skipped = skipped + ? WHERE id = ?", skipped, job.id)
         skipped
@@ -162,7 +176,9 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
     fun rows(jobId: Long, state: EntryState): List<RollbackRow> = database.query(
         "SELECT e.*, a.actor FROM lc_rollback_entries e LEFT JOIN lc_audit a ON a.id = e.audit_id " +
             "WHERE e.job_id = ? AND e.state = ? ORDER BY e.audit_id ASC",
-        ::row, jobId, state.name,
+        ::row,
+        jobId,
+        state.name,
     )
 
     fun complete(job: RollbackJob, results: List<RollbackRow>) {
@@ -174,7 +190,12 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
             )
             val released = results.filter { it.state != EntryState.APPLIED }
             if (job.kind == JobKind.ROLLBACK && released.isNotEmpty()) {
-                session.batch("UPDATE lc_audit SET rolled_back_by = NULL WHERE id = ? AND rolled_back_by = ?", released.map { listOf(it.auditId, job.id) })
+                session.batch(
+                    "UPDATE lc_audit SET rolled_back_by = NULL WHERE id = ? AND rolled_back_by = ?",
+                    released.map {
+                        listOf(it.auditId, job.id)
+                    },
+                )
             }
             val undone = results.filter { it.state == EntryState.APPLIED }
             if (job.kind == JobKind.UNDO && job.undoOf != null && undone.isNotEmpty()) {
@@ -182,7 +203,12 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
                     "UPDATE lc_rollback_entries SET state = ? WHERE job_id = ? AND audit_id = ?",
                     undone.map { listOf(EntryState.UNDONE.name, job.undoOf, it.auditId) },
                 )
-                session.batch("UPDATE lc_audit SET rolled_back_by = NULL WHERE id = ? AND rolled_back_by = ?", undone.map { listOf(it.auditId, job.undoOf) })
+                session.batch(
+                    "UPDATE lc_audit SET rolled_back_by = NULL WHERE id = ? AND rolled_back_by = ?",
+                    undone.map {
+                        listOf(it.auditId, job.undoOf)
+                    },
+                )
             }
             session.update(
                 "UPDATE lc_rollback_jobs SET applied = applied + ?, skipped = skipped + ?, failed = failed + ? WHERE id = ?",
@@ -197,23 +223,35 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
     fun finish(jobId: Long, status: JobStatus, error: String?) {
         database.update(
             "UPDATE lc_rollback_jobs SET status = ?, finished_at = ?, error = ? WHERE id = ?",
-            status.name, System.currentTimeMillis(), error?.take(1024), jobId,
+            status.name,
+            System.currentTimeMillis(),
+            error?.take(1024),
+            jobId,
         )
     }
 
     fun job(id: Long): RollbackJob? = database.queryFirst("SELECT * FROM lc_rollback_jobs WHERE id = ?", ::job, id)
 
     fun running(): List<RollbackJob> =
-        database.query("SELECT * FROM lc_rollback_jobs WHERE status = ? AND server_id = ? ORDER BY id", ::job, JobStatus.RUNNING.name, serverId)
+        database.query(
+            "SELECT * FROM lc_rollback_jobs WHERE status = ? AND server_id = ? ORDER BY id",
+            ::job,
+            JobStatus.RUNNING.name,
+            serverId,
+        )
 
     fun recent(limit: Int): List<RollbackJob> = database.query("SELECT * FROM lc_rollback_jobs ORDER BY id DESC LIMIT ?", ::job, limit)
 
     fun hasUndo(jobId: Long): Boolean =
-        database.queryFirst("SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1", { it.getLong(1) }, jobId, JobStatus.FAILED.name) != null
+        database.queryFirst("SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1", {
+            it.getLong(1)
+        }, jobId, JobStatus.FAILED.name) !=
+            null
 
     fun purge(before: Instant): Int = database.update(
         "DELETE FROM lc_rollback_jobs WHERE status <> ? AND created_at < ?" + dialect.deleteLimit(1000),
-        JobStatus.RUNNING.name, before.toEpochMilli(),
+        JobStatus.RUNNING.name,
+        before.toEpochMilli(),
     )
 
     companion object {
