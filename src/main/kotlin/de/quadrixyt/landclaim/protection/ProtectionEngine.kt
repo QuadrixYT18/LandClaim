@@ -76,7 +76,7 @@ class ProtectionEngine(
     fun canPlayer(player: Player, block: Block, permission: LandPermission): Boolean = canPlayer(player, landAt(block), permission)
 
     fun canPlayer(player: Player, land: Land?, permission: LandPermission): Boolean {
-        if (state != ProtectionState.READY) return isBypassing(player) || player.hasPermission(config().admin.lockdownBypassPermission)
+        if (state != ProtectionState.READY) return isBypassing(player)
         if (land == null) return true
         if (isBypassing(player)) return true
         return permissions.has(land, player.uniqueId, permission)
