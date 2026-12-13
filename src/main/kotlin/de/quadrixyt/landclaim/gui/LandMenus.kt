@@ -95,7 +95,9 @@ class LandMenus(
         }
         sheet.button(32, icon(locale, Material.OAK_SIGN, "gui.main.rename", "gui.main.rename-lore", "land" to land.name)) { click ->
             ask(click.player, "gui.input.rename") { name ->
-                run(click.player, actions.rename(click.player, landId, name)) { openMain(click.player, landId) }
+                run(click.player, actions.rename(click.player, landId, name)) {
+                    messages.send(click.player, "rename.done", "land" to it.name)
+                }
             }
         }
         sheet.button(34, icon(locale, Material.IRON_BARS, "gui.main.bans", "gui.main.bans-lore", "count" to land.bans.size)) {
@@ -162,7 +164,6 @@ class LandMenus(
                 "land" to it.name,
                 "role" to LandRole.MEMBER.name.lowercase(),
             )
-            openMembers(player, landId)
         }
     }
 
@@ -275,7 +276,6 @@ class LandMenus(
                     }
                 })
             }
-            openBans(player, landId)
         }
     }
 
@@ -399,7 +399,9 @@ class LandMenus(
         sheet.toggles(toggles, firstRow = 1)
         sheet.button(40, icon(locale, Material.OAK_SIGN, "gui.main.rename", "gui.main.rename-lore", "land" to land.name)) { click ->
             ask(click.player, "gui.input.rename") { name ->
-                run(click.player, actions.rename(click.player, landId, name)) { openSettings(click.player, landId) }
+                run(click.player, actions.rename(click.player, landId, name)) {
+                    messages.send(click.player, "rename.done", "land" to it.name)
+                }
             }
         }
         sheet.button(42, icon(locale, Material.RED_BED, "gui.settings.sethome", "gui.settings.sethome-lore")) { click ->
