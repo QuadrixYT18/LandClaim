@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "de.quadrixyt"
-version = "1.0.1"
+version = "1.0.2"
 
 val qavlenVersion = "v0.5.7"
 val kotlinVersion = "2.4.21"
@@ -21,6 +21,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.256-stable")
     compileOnly("net.luckperms:api:5.5")
     compileOnly("me.clip:placeholderapi:2.12.3")
+    compileOnly("de.bluecolored:bluemap-api:2.8.4")
 
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-paper:$qavlenVersion")
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-menu-paper:$qavlenVersion")
@@ -46,6 +47,7 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    from("LICENSE")
     val prefix = "de.quadrixyt.landclaim.libs"
     relocate("de.quadrixyt.qavlen", "$prefix.qavlen")
     relocate("org.yaml.snakeyaml", "$prefix.snakeyaml")
