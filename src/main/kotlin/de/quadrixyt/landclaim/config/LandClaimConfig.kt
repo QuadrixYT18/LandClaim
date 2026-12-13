@@ -19,7 +19,10 @@ data class LandClaimConfig(
     @Comment("Default language for console and players whose client language has no translation (de or en).")
     @Pattern("de|en")
     val language: String = "de",
-    @Comment("MariaDB connection. Only MARIADB is supported.")
+    @Comment(
+        "MARIADB or SQLITE. With SQLITE, database is the file name inside the plugin folder (e.g. landclaim.db);",
+        "host, port, username and password are ignored. Several servers sharing claims need MariaDB.",
+    )
     val database: DatabaseSettings = DatabaseSettings(
         type = DatabaseType.MARIADB,
         database = "landclaim",
@@ -66,9 +69,15 @@ data class LandClaimConfig(
     fun worldRules(worldName: String): WorldRules = worlds.overrides[worldName] ?: worlds.default
 
     fun violations(): List<ConfigViolation> = buildList {
-        if (database.type != DatabaseType.MARIADB && database.url == null) add(ConfigViolation("database.type", "only MARIADB is supported"))
-        database.url?.let { if (!it.startsWith("jdbc:mariadb:") && !it.startsWith("jdbc:mysql:")) add(ConfigViolation("database.url", "must be a MariaDB JDBC URL")) }
-        if (database.poolSize !in 2..50) add(ConfigViolation("database.pool-size", "must be between 2 and 50"))
+        val sqlite = database.type == DatabaseType.SQLITE
+        if (database.type == DatabaseType.POSTGRESQL && database.url == null) add(ConfigViolation("database.type", "use MARIADB or SQLITE"))
+        database.url?.let {
+            if (!it.startsWith("jdbc:mariadb:") && !it.startsWith("jdbc:mysql:") && !it.startsWith("jdbc:sqlite:")) {
+                add(ConfigViolation("database.url", "must be a MariaDB or SQLite JDBC URL"))
+            }
+        }
+        if (!sqlite && database.poolSize !in 2..50) add(ConfigViolation("database.pool-size", "must be between 2 and 50"))
+        if (sqlite && sync.enabled) add(ConfigViolation("sync.enabled", "several servers need a shared MariaDB, not SQLite"))
         roles[LandRole.VISITOR].orEmpty().filter { it.management }.forEach {
             add(ConfigViolation("roles.VISITOR", "visitors cannot receive the management permission $it"))
         }

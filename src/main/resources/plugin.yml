@@ -10,6 +10,7 @@ libraries:
   - org.jetbrains.kotlin:kotlin-stdlib:${kotlinVersion}
   - org.jetbrains.kotlin:kotlin-reflect:${kotlinVersion}
   - org.mariadb.jdbc:mariadb-java-client:${mariadbVersion}
+  - org.xerial:sqlite-jdbc:${sqliteVersion}
 permissions:
   landclaim.use:
     description: Use /claim and /unclaim

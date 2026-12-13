@@ -6,7 +6,11 @@ import de.quadrixyt.qavlen.storage.Migrations
 object Schema {
     private const val TABLE_OPTIONS = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
 
-    fun migrate(database: Database): List<Int> = Migrations(database, "lc_schema_history")
+    fun migrate(database: Database, dialect: SqlDialect): List<Int> =
+        if (dialect == SqlDialect.SQLITE) SqliteSchema.migrate(database) else migrateMariaDb(database)
+
+    // applied MariaDB migrations must never change (checksums); add new versions instead
+    private fun migrateMariaDb(database: Database): List<Int> = Migrations(database, "lc_schema_history")
         .add(
             1,
             "lands and chunks",

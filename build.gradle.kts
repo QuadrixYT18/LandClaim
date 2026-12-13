@@ -10,6 +10,7 @@ version = "1.0.0"
 val qavlenVersion = "v0.5.7"
 val kotlinVersion = "2.4.21"
 val mariadbVersion = "3.5.11"
+val sqliteVersion = "3.55.0.0"
 
 kotlin {
     jvmToolchain(25)
@@ -32,7 +33,7 @@ dependencies {
 }
 
 tasks.processResources {
-    val properties = mapOf("version" to project.version, "kotlinVersion" to kotlinVersion, "mariadbVersion" to mariadbVersion)
+    val properties = mapOf("version" to project.version, "kotlinVersion" to kotlinVersion, "mariadbVersion" to mariadbVersion, "sqliteVersion" to sqliteVersion)
     inputs.properties(properties)
     filesMatching("plugin.yml") { expand(properties) }
 }

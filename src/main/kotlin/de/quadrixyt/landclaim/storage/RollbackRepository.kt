@@ -89,7 +89,7 @@ data class RollbackRow(
     val isBlock: Boolean get() = kind == RowKind.BLOCK
 }
 
-class RollbackRepository(private val database: Database, private val serverId: String) {
+class RollbackRepository(private val database: Database, private val dialect: SqlDialect, private val serverId: String) {
     fun create(
         kind: JobKind,
         creator: UUID?,
@@ -146,9 +146,9 @@ class RollbackRepository(private val database: Database, private val serverId: S
     fun cancelPending(job: RollbackJob): Int = database.transaction { session ->
         if (job.kind == JobKind.ROLLBACK) {
             session.update(
-                "UPDATE lc_audit a JOIN lc_rollback_entries e ON e.audit_id = a.id SET a.rolled_back_by = NULL " +
-                    "WHERE e.job_id = ? AND e.state = ? AND a.rolled_back_by = ?",
-                job.id, EntryState.PENDING.name, job.id,
+                "UPDATE lc_audit SET rolled_back_by = NULL WHERE rolled_back_by = ? AND id IN " +
+                    "(SELECT audit_id FROM lc_rollback_entries WHERE job_id = ? AND state = ?)",
+                job.id, job.id, EntryState.PENDING.name,
             )
         }
         val skipped = session.update(
@@ -212,7 +212,7 @@ class RollbackRepository(private val database: Database, private val serverId: S
         database.queryFirst("SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1", { it.getLong(1) }, jobId, JobStatus.FAILED.name) != null
 
     fun purge(before: Instant): Int = database.update(
-        "DELETE FROM lc_rollback_jobs WHERE status <> ? AND created_at < ? LIMIT 1000",
+        "DELETE FROM lc_rollback_jobs WHERE status <> ? AND created_at < ?" + dialect.deleteLimit(1000),
         JobStatus.RUNNING.name, before.toEpochMilli(),
     )
 

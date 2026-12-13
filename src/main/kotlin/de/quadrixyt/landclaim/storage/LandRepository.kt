@@ -17,7 +17,7 @@ import java.util.logging.Logger
 
 class ConcurrentLandModificationException(message: String) : RuntimeException(message)
 
-class LandRepository(private val database: Database, private val logger: Logger) {
+class LandRepository(private val database: Database, private val dialect: SqlDialect, private val logger: Logger) {
     fun loadAll(): List<Land> = database.transaction { load(it, null) }
 
     fun load(ids: Collection<UUID>): List<Land> = if (ids.isEmpty()) emptyList() else database.transaction { load(it, ids) }
@@ -30,7 +30,7 @@ class LandRepository(private val database: Database, private val logger: Logger)
         after, serverId,
     )
 
-    fun purgeSyncLog(before: Long): Int = database.update("DELETE FROM lc_sync_log WHERE created_at < ? LIMIT 10000", before)
+    fun purgeSyncLog(before: Long): Int = database.update("DELETE FROM lc_sync_log WHERE created_at < ?" + dialect.deleteLimit(10000), before)
 
     private fun load(session: SqlSession, ids: Collection<UUID>?): List<Land> {
         val filter = ids?.joinToString(", ", " WHERE land_id IN (", ")") { "?" } ?: ""

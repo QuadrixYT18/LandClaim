@@ -42,6 +42,8 @@ import de.quadrixyt.landclaim.storage.AuditRepository
 import de.quadrixyt.landclaim.storage.LandRepository
 import de.quadrixyt.landclaim.storage.RollbackRepository
 import de.quadrixyt.landclaim.storage.Schema
+import de.quadrixyt.landclaim.storage.SqlDialect
+import de.quadrixyt.qavlen.storage.DatabaseType
 import de.quadrixyt.qavlen.adventure.AdventureMessages
 import de.quadrixyt.qavlen.commands.CommandDispatcher
 import de.quadrixyt.qavlen.config.ConfigException
@@ -73,6 +75,7 @@ class LandClaimPlugin : JavaPlugin() {
     private var updates: UpdateService? = null
     private var inactivity: InactivityService? = null
     private var guiMenus: PaperMenus? = null
+    private var sqlDialect = SqlDialect.MARIADB
 
     @Volatile
     private var guardBlocking = false
@@ -104,10 +107,12 @@ class LandClaimPlugin : JavaPlugin() {
         try {
             val db = connect()
             database = db
-            val applied = Schema.migrate(db)
+            val dialect = SqlDialect.of(config().database.type)
+            sqlDialect = dialect
+            val applied = Schema.migrate(db, dialect)
             if (applied.isNotEmpty()) logger.info("Applied database migrations $applied")
-            val auditRepository = AuditRepository(db)
-            val landService = LandService(index, LandRepository(db, logger), auditRepository, db, logger, { config().debug.logMutations }, { config().sync })
+            val auditRepository = AuditRepository(db, dialect)
+            val landService = LandService(index, LandRepository(db, dialect, logger), auditRepository, db, logger, { config().debug.logMutations }, { config().sync })
             lands = landService
             val loaded = landService.load()
             logger.info("Loaded $loaded lands with ${index.size} chunks")
@@ -128,21 +133,35 @@ class LandClaimPlugin : JavaPlugin() {
         exception.message ?: "invalid configuration"
     }
 
-    private fun connect(): Database = Database.builder(config().database)
-        .poolName("LandClaim")
-        .forbidBlockingWhen { guardBlocking && server.isPrimaryThread }
-        .connect()
+    private fun connect(): Database {
+        var settings = config().database
+        val sqlite = settings.type == DatabaseType.SQLITE && settings.url == null
+        if (sqlite) {
+            val name = settings.database.let { if ('.' in it) it else "$it.db" }
+            val file = java.nio.file.Path.of(name).let { if (it.isAbsolute) it else dataPath.resolve(it) }
+            settings = settings.copy(database = file.toString())
+        }
+        val builder = Database.builder(settings)
+            .poolName("LandClaim")
+            .forbidBlockingWhen { guardBlocking && server.isPrimaryThread }
+        if (sqlite) {
+            builder.property("foreign_keys", "true")
+                .property("journal_mode", "WAL")
+                .property("busy_timeout", "10000")
+        }
+        return builder.connect()
+    }
 
     private fun start(db: Database, landService: LandService, index: ClaimIndex, permissions: LandPermissionService, auditRepository: AuditRepository) {
         engine.attach(landService)
         val connectivity = LandConnectivityService(index, landService)
         val claims = ClaimService(landService, index, connectivity, LandMergeService(permissions), LandSplitService(connectivity), config, logger)
         val limits = ClaimLimitService(this, landService, config)
-        val inactivityService = InactivityService(db, landService, claims, limits, scheduler, config, logger)
+        val inactivityService = InactivityService(db, sqlDialect, landService, claims, limits, scheduler, config, logger)
         inactivity = inactivityService
         val auditService = AuditService(auditRepository, db, landService, scheduler, config, logger)
         audit = auditService
-        val rollbackRepository = RollbackRepository(db, config().sync.serverId)
+        val rollbackRepository = RollbackRepository(db, sqlDialect, config().sync.serverId)
         val rollbackService = RollbackService(
             server,
             RollbackPlanner(auditRepository, rollbackRepository, RollbackConflictDetector(db), config),

@@ -29,7 +29,7 @@ data class AuditQuery(
     val newestFirst: Boolean = true,
 )
 
-class AuditRepository(private val database: Database) {
+class AuditRepository(private val database: Database, private val dialect: SqlDialect) {
     fun insert(session: SqlSession, records: List<AuditRecord>) {
         if (records.isEmpty()) return
         session.batch(
@@ -96,7 +96,7 @@ class AuditRepository(private val database: Database) {
         return session.query("SELECT * FROM lc_audit $where ORDER BY id $order LIMIT ? OFFSET ?", ::entry, *parameters.toTypedArray())
     }
 
-    fun purge(before: Instant): Int = database.update("DELETE FROM lc_audit WHERE created_at < ? LIMIT 50000", before.toEpochMilli())
+    fun purge(before: Instant): Int = database.update("DELETE FROM lc_audit WHERE created_at < ?" + dialect.deleteLimit(50000), before.toEpochMilli())
 
     companion object {
         fun entry(row: ResultSet): AuditEntry = AuditEntry(

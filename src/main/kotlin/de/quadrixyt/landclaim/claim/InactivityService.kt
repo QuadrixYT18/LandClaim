@@ -1,6 +1,7 @@
 package de.quadrixyt.landclaim.claim
 
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.storage.SqlDialect
 import de.quadrixyt.landclaim.model.Land
 import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.storage.Database
@@ -15,6 +16,7 @@ import java.util.logging.Logger
 
 class InactivityService(
     private val database: Database,
+    private val dialect: SqlDialect,
     private val lands: LandService,
     private val claims: ClaimService,
     private val limits: ClaimLimitService,
@@ -42,7 +44,7 @@ class InactivityService(
     fun seen(player: Player) {
         if (!config().inactivity.enabled) return
         database.updateAsync(
-            "INSERT INTO lc_players (player, name, last_seen) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), last_seen = VALUES(last_seen)",
+            dialect.upsert("lc_players", listOf("player", "name", "last_seen"), "player", listOf("name", "last_seen")),
             player.uniqueId.toString(), player.name, System.currentTimeMillis(),
         ).exceptionally { error ->
             logger.log(Level.FINE, "Could not record activity of ${player.name}", error)
@@ -94,7 +96,7 @@ class InactivityService(
         if (unknown.isNotEmpty()) {
             // unknown players start at "now" so nothing is deleted right after installing
             database.batch(
-                "INSERT IGNORE INTO lc_players (player, name, last_seen) VALUES (?, ?, ?)",
+                "${dialect.insertIgnore()} INTO lc_players (player, name, last_seen) VALUES (?, ?, ?)",
                 unknown.map { listOf(it.toString(), "", now) },
             )
             unknown.forEach { seen[it] = now }
