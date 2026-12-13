@@ -73,6 +73,13 @@ class ClaimLimitService(
         }
     }
 
+    /** Whether [uuid] has [permission]: directly when online, through LuckPerms when offline, otherwise false. */
+    fun hasPermission(uuid: UUID, permission: String): CompletableFuture<Boolean> {
+        plugin.server.getPlayer(uuid)?.let { return CompletableFuture.completedFuture(it.hasPermission(permission)) }
+        val lookup = offlineLookup ?: return CompletableFuture.completedFuture(false)
+        return lookup.permissions(uuid).thenApply { it[permission.lowercase()] == true }
+    }
+
     fun usage(owner: UUID): Usage = Usage(lands.landCount(owner), lands.chunkCount(owner))
 
     private fun resolve(prefix: String, granted: List<String>, has: (String) -> Boolean, fallback: Int): Int {

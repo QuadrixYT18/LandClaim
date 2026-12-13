@@ -22,6 +22,7 @@ class SessionListener(
     private val messages: Messages,
     private val config: () -> LandClaimConfig,
     private val onJoin: (org.bukkit.entity.Player) -> Unit,
+    private val onQuit: (org.bukkit.entity.Player) -> Unit = {},
 ) : Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     fun onJoin(event: PlayerJoinEvent) {
@@ -41,6 +42,7 @@ class SessionListener(
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
         engine.forget(event.player)
+        onQuit(event.player)
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

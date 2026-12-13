@@ -205,5 +205,17 @@ object Schema {
             ) $TABLE_OPTIONS
             """.trimIndent(),
         )
+        .add(
+            6,
+            "player activity",
+            """
+            CREATE TABLE IF NOT EXISTS lc_players (
+                player CHAR(36) NOT NULL PRIMARY KEY,
+                name VARCHAR(32) NOT NULL,
+                last_seen BIGINT NOT NULL,
+                INDEX idx_players_seen (last_seen)
+            ) $TABLE_OPTIONS
+            """.trimIndent(),
+        )
         .migrate()
 }

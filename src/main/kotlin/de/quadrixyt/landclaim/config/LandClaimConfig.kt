@@ -42,6 +42,8 @@ data class LandClaimConfig(
     val teleport: TeleportSettings = TeleportSettings(),
     @Comment("/claim auto and /claim radius.")
     val bulkClaims: BulkClaimSettings = BulkClaimSettings(),
+    @Comment("Lands of players who have not been online for a long time are released automatically.")
+    val inactivity: InactivitySettings = InactivitySettings(),
     @Comment("Animated particle borders shown with /claim map.")
     val visualization: VisualizationSettings = VisualizationSettings(),
     val audit: AuditSettings = AuditSettings(),
@@ -272,6 +274,18 @@ data class BulkClaimSettings(
     @Comment("Largest radius for /claim radius (1 = 3x3 chunks, 2 = 5x5, ...).")
     @Range(min = 1.0, max = 10.0)
     val maxRadius: Int = 3,
+)
+
+data class InactivitySettings(
+    val enabled: Boolean = true,
+    @Comment("Days without login after which a land is released.")
+    @Range(min = 7.0, max = 3650.0)
+    val days: Int = 30,
+    @Comment("A land stays as long as its owner or any member was online within that time.")
+    val countMembers: Boolean = true,
+    @Comment("Owners with this permission never lose their lands (checked through LuckPerms for offline players).")
+    val exemptPermission: String = "landclaim.inactivity.exempt",
+    val checkInterval: Duration = Duration.ofHours(6),
 )
 
 data class VisualizationSettings(

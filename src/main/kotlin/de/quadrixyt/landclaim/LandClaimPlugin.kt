@@ -5,6 +5,7 @@ import de.quadrixyt.landclaim.audit.AuditService
 import de.quadrixyt.landclaim.claim.ClaimIndex
 import de.quadrixyt.landclaim.claim.ClaimLimitService
 import de.quadrixyt.landclaim.claim.ClaimService
+import de.quadrixyt.landclaim.claim.InactivityService
 import de.quadrixyt.landclaim.claim.LandConnectivityService
 import de.quadrixyt.landclaim.claim.LandMergeService
 import de.quadrixyt.landclaim.claim.LandService
@@ -75,6 +76,7 @@ class LandClaimPlugin : JavaPlugin() {
     private var audit: AuditService? = null
     private var rollback: RollbackService? = null
     private var updates: UpdateService? = null
+    private var inactivity: InactivityService? = null
 
     /** Blocking database calls are rejected on the server thread once startup is complete. */
     @Volatile
@@ -141,6 +143,8 @@ class LandClaimPlugin : JavaPlugin() {
         val connectivity = LandConnectivityService(index, landService)
         val claims = ClaimService(landService, index, connectivity, LandMergeService(permissions), LandSplitService(connectivity), config, logger)
         val limits = ClaimLimitService(this, landService, config)
+        val inactivityService = InactivityService(db, landService, claims, limits, scheduler, config, logger)
+        inactivity = inactivityService
         val auditService = AuditService(auditRepository, db, landService, scheduler, config, logger)
         audit = auditService
         val rollbackRepository = RollbackRepository(db, config().sync.serverId)
@@ -167,7 +171,10 @@ class LandClaimPlugin : JavaPlugin() {
             EntityProtectionListener(engine, config),
             MechanicsListener(engine),
             AuditListener(auditService, engine, scheduler, config),
-            SessionListener(engine, messages, config) { updateService.onJoin(it) },
+            SessionListener(engine, messages, config, {
+                updateService.onJoin(it)
+                inactivityService.seen(it)
+            }, { inactivityService.seen(it) }),
         )
 
         val replies = Replies(messages, logger)
@@ -193,6 +200,8 @@ class LandClaimPlugin : JavaPlugin() {
             bulk = bulk,
             teleports = Teleports(server, scheduler, messages, config),
             inspector = inspector,
+            selections = de.quadrixyt.landclaim.command.Selections(landService),
+            inactivity = inactivityService,
             audit = auditService,
             rollback = rollbackService,
             confirmations = confirmations,
@@ -225,6 +234,8 @@ class LandClaimPlugin : JavaPlugin() {
         auditService.start()
         rollbackService.start()
         updateService.start()
+        inactivityService.start()
+        server.onlinePlayers.forEach(inactivityService::seen)
         claims.repair().whenComplete { corrections, error ->
             when {
                 error != null -> logger.log(Level.SEVERE, "Consistency check of lands failed", error)
@@ -264,7 +275,7 @@ class LandClaimPlugin : JavaPlugin() {
             PlayerProtectionListener(engine, config),
             EntityProtectionListener(engine, config),
             MechanicsListener(engine),
-            SessionListener(engine, messages, config) {},
+            SessionListener(engine, messages, config, {}),
         )
         server.onlinePlayers.filter { !it.hasPermission(config().admin.lockdownBypassPermission) }
             .forEach { it.kick(messages.render(it, "protection.lockdown-kick")) }
@@ -301,6 +312,7 @@ class LandClaimPlugin : JavaPlugin() {
         guardBlocking = false
         rollback?.stop()
         updates?.close()
+        inactivity?.close()
         lands?.close()
         audit?.close()
         database?.close()

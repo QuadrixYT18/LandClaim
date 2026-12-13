@@ -6,6 +6,7 @@ import de.quadrixyt.landclaim.claim.Actor
 import de.quadrixyt.landclaim.claim.ClaimLimitService
 import de.quadrixyt.landclaim.claim.ClaimOutcome
 import de.quadrixyt.landclaim.claim.ClaimService
+import de.quadrixyt.landclaim.claim.InactivityService
 import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.Limits
 import de.quadrixyt.landclaim.claim.MergeReport
@@ -56,6 +57,8 @@ class ClaimContext(
     val bulk: BulkClaims,
     val teleports: Teleports,
     val inspector: Inspector,
+    val selections: Selections,
+    val inactivity: InactivityService,
     val audit: AuditService,
     val rollback: RollbackService,
     val confirmations: Confirmations,
@@ -215,7 +218,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("ban")
     fun ban(@Sender player: Player, target: OfflinePlayer) {
-        val land = here(player)
+        val land = target(player)
         context.replies.handle(player, context.actions.setBan(player, land.id, target.uniqueId, banned = true)) { updated ->
             messages.send(player, "bans.banned", "player" to (target.name ?: target.uniqueId), "land" to updated.name)
             target.player?.let { online -> context.scheduler.entity(online, { eject(online, updated, "bans.you-were-banned") }) }
@@ -224,7 +227,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("unban")
     fun unban(@Sender player: Player, target: OfflinePlayer) {
-        val land = here(player)
+        val land = target(player)
         context.replies.handle(player, context.actions.setBan(player, land.id, target.uniqueId, banned = false)) { updated ->
             messages.send(player, "bans.unbanned", "player" to (target.name ?: target.uniqueId), "land" to updated.name)
         }
@@ -243,7 +246,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("bans")
     fun bans(@Sender player: Player) {
-        val land = here(player)
+        val land = target(player)
         if (!context.actions.can(player, land, LandPermission.MANAGE_MEMBERS)) throw CommandException("bans.no-permission")
         if (land.bans.isEmpty()) throw CommandException("bans.empty")
         messages.send(player, "bans.header", "land" to land.name)
@@ -259,7 +262,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("info")
     fun info(@Sender player: Player) {
-        val land = here(player)
+        val land = target(player)
         val role = land.role(player.uniqueId)
         messages.send(
             player,
@@ -301,9 +304,28 @@ class ClaimCommand(private val context: ClaimContext) {
         if (member.isNotEmpty()) messages.send(player, "list.member", "lands" to member.joinToString(", ") { it.name })
     }
 
+    @Subcommand("select")
+    fun select(@Sender player: Player, @Optional land: LandName?) {
+        if (land == null) {
+            context.selections.clear(player)
+            return messages.send(player, "select.cleared")
+        }
+        val matches = context.selections.find(player, land.value, context.actions.isAdmin(player))
+        when {
+            matches.isEmpty() -> throw CommandException("home.unknown", mapOf("land" to land.value))
+            matches.size > 1 -> throw CommandException(
+                "select.ambiguous",
+                mapOf("land" to land.value, "owners" to matches.joinToString { Messages.name(it.owner) }),
+            )
+        }
+        val chosen = matches.first()
+        context.selections.select(player, chosen)
+        messages.send(player, "select.selected", "land" to chosen.name)
+    }
+
     @Subcommand("menu")
     fun menu(@Sender player: Player) {
-        val land = context.lands.landAt(ChunkKey.of(player.location))
+        val land = context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location))
         if (land != null && (land.role(player.uniqueId) != LandRole.VISITOR || context.actions.isAdmin(player))) {
             context.menus.openMain(player, land.id)
         } else {
@@ -323,13 +345,13 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("rename")
     fun rename(@Sender player: Player, @Greedy name: String) {
-        val land = here(player)
+        val land = target(player)
         context.replies.handle(player, context.actions.rename(player, land.id, name)) { messages.send(player, "rename.done", "land" to it.name) }
     }
 
     @Subcommand("trust")
     fun trust(@Sender player: Player, target: OfflinePlayer, @Optional role: LandRole?) {
-        val land = here(player)
+        val land = target(player)
         val chosen = role ?: LandRole.MEMBER
         context.replies.handle(player, context.actions.setMember(player, land.id, target.uniqueId, chosen)) {
             messages.send(player, "members.trusted", "player" to (target.name ?: target.uniqueId), "land" to it.name, "role" to chosen.name.lowercase())
@@ -339,7 +361,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("untrust")
     fun untrust(@Sender player: Player, target: OfflinePlayer) {
-        val land = here(player)
+        val land = target(player)
         context.replies.handle(player, context.actions.setMember(player, land.id, target.uniqueId, null)) {
             messages.send(player, "members.untrusted", "player" to (target.name ?: target.uniqueId), "land" to it.name)
         }
@@ -347,7 +369,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("members")
     fun members(@Sender player: Player) {
-        val land = here(player)
+        val land = target(player)
         if (land.role(player.uniqueId) == LandRole.VISITOR && !land.setting(LandSetting.PUBLIC_MEMBER_LIST) && !context.actions.isAdmin(player)) {
             throw CommandException("members.no-access")
         }
@@ -374,7 +396,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("transfer")
     fun transfer(@Sender player: Player, target: OfflinePlayer) {
-        val land = here(player)
+        val land = target(player)
         if (land.owner != player.uniqueId) throw CommandException("transfer.not-owner")
         val name = target.name ?: target.uniqueId.toString()
         messages.send(player, "transfer.confirm", "land" to land.name, "player" to name)
@@ -413,7 +435,7 @@ class ClaimCommand(private val context: ClaimContext) {
 
     @Subcommand("history")
     fun history(@Sender player: Player, @Optional @Range(min = 1.0, max = 1000.0) page: Int?) {
-        val land = here(player)
+        val land = target(player)
         val admin = context.rollback.isAdmin(player)
         if (!admin && !context.permissions.has(land, player.uniqueId, LandPermission.MANAGE_SETTINGS)) throw CommandException("history.no-access")
         val number = page ?: 1
@@ -524,7 +546,7 @@ class ClaimCommand(private val context: ClaimContext) {
     @Subcommand("admin delete")
     @Permission("landclaim.admin")
     fun adminDelete(@Sender player: Player) {
-        val land = here(player)
+        val land = target(player)
         messages.send(player, "unclaim.confirm-all", "land" to land.name, "size" to land.size)
         messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)
         context.confirmations.request(player.uniqueId) {
@@ -537,7 +559,7 @@ class ClaimCommand(private val context: ClaimContext) {
     @Subcommand("admin transfer")
     @Permission("landclaim.admin")
     fun adminTransfer(@Sender player: Player, target: OfflinePlayer) {
-        val land = here(player)
+        val land = target(player)
         val name = target.name ?: target.uniqueId.toString()
         val future = context.claims.transfer(Actor(player.uniqueId, player.name), land.id, target.uniqueId, name, Limits(-1, -1, bypass = true), force = true)
         context.replies.handle(player, future) { outcome ->
@@ -566,6 +588,33 @@ class ClaimCommand(private val context: ClaimContext) {
         }
     }
 
+    @Subcommand("admin inactive")
+    @Permission("landclaim.admin")
+    fun adminInactive(@Sender sender: CommandSender) {
+        val settings = context.config().inactivity
+        context.replies.handle(sender, context.inactivity.candidates()) { candidates ->
+            if (candidates.isEmpty()) return@handle messages.send(sender, "inactive.none", "days" to settings.days)
+            messages.send(sender, "inactive.header", "count" to candidates.size, "days" to settings.days)
+            candidates.take(20).forEach {
+                messages.send(
+                    sender,
+                    "inactive.entry",
+                    "land" to it.land.name,
+                    "owner" to Messages.name(it.land.owner),
+                    "size" to it.land.size,
+                    "since" to dates.format(it.lastSeen),
+                )
+            }
+            messages.send(sender, if (settings.enabled) "inactive.auto" else "inactive.manual")
+        }
+    }
+
+    @Subcommand("admin inactive clean")
+    @Permission("landclaim.admin")
+    fun adminInactiveClean(@Sender sender: CommandSender) {
+        context.replies.handle(sender, context.inactivity.clean()) { messages.send(sender, "inactive.cleaned", "count" to it) }
+    }
+
     @Subcommand("admin repair")
     @Permission("landclaim.admin")
     fun adminRepair(@Sender sender: CommandSender) {
@@ -582,8 +631,12 @@ class ClaimCommand(private val context: ClaimContext) {
 
     private fun here(player: Player): Land = context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
 
+    /** The selected land (/claim select) if one is set, otherwise the land the player stands in. */
+    private fun target(player: Player): Land =
+        context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
+
     private fun managed(player: Player, permission: LandPermission): Land {
-        val land = here(player)
+        val land = target(player)
         if (!context.actions.can(player, land, permission)) throw CommandException("land.no-permission")
         return land
     }

@@ -282,6 +282,7 @@ help:
     list: "Your lands"
     limits: "Your limits"
     menu: "Open the management menu"
+    select: "Select a land to manage it from anywhere"
     rename: "Rename the land"
     home: "Teleport to your land"
     sethome: "Set the land's teleport point"
@@ -355,3 +356,14 @@ inspect:
   header: "<prefix> <gray>History at <white>{x} {y} {z}</white>:"
   empty: "<gray>  No entries."
   entry: " <dark_gray>{time}</dark_gray> <white>{actor}</white> <yellow>{action}</yellow> <gray>{change}</gray> <aqua>{rolled-back}"
+select:
+  selected: "<prefix> <green>Selected <white>{land}</white>.</green> <gray>Commands like trust, flags, ban or rename now apply to it wherever you are. <yellow>/claim select</yellow> without a name clears the selection."
+  cleared: "<prefix> <gray>Selection cleared – commands apply to the land you stand in again."
+  ambiguous: "<prefix> <red>Several lands are named <white>{land}</white> (owners: {owners}). Rename one."
+inactive:
+  none: "<prefix> <green>No land has been inactive for more than {days} days."
+  header: "<prefix> <yellow>{count} lands have been inactive for more than {days} days:"
+  entry: " <gray>• <white>{land}</white> by {owner} <dark_gray>({size} chunks, last active {since})"
+  auto: "<gray>They are released at the next automatic check. Right now: <yellow>/claim admin inactive clean"
+  manual: "<gray>Automatic release is off. Release them with <yellow>/claim admin inactive clean"
+  cleaned: "<prefix> <green>Released {count} inactive lands."

@@ -26,6 +26,7 @@ object HelpPage {
         ),
         "lands" to listOf(
             Entry("/claim menu", "menu"),
+            Entry("/claim select [land]", "select"),
             Entry("/claim rename <name>", "rename"),
             Entry("/claim home [land]", "home"),
             Entry("/claim sethome", "sethome"),

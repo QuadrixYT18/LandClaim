@@ -282,6 +282,7 @@ help:
     list: "Deine Lands"
     limits: "Deine Limits"
     menu: "Verwaltungsmenü öffnen"
+    select: "Land auswählen, um es von überall zu verwalten"
     rename: "Land umbenennen"
     home: "Zu deinem Land teleportieren"
     sethome: "Teleportpunkt des Lands setzen"
@@ -355,3 +356,14 @@ inspect:
   header: "<prefix> <gray>Historie bei <white>{x} {y} {z}</white>:"
   empty: "<gray>  Keine Einträge."
   entry: " <dark_gray>{time}</dark_gray> <white>{actor}</white> <yellow>{action}</yellow> <gray>{change}</gray> <aqua>{rolled-back}"
+select:
+  selected: "<prefix> <green><white>{land}</white> ausgewählt.</green> <gray>Befehle wie trust, flags, ban oder rename wirken jetzt darauf, egal wo du stehst. <yellow>/claim select</yellow> ohne Namen hebt die Auswahl auf."
+  cleared: "<prefix> <gray>Auswahl aufgehoben – Befehle wirken wieder auf das Land, in dem du stehst."
+  ambiguous: "<prefix> <red>Mehrere Lands heißen <white>{land}</white> (Eigentümer: {owners}). Benenne eines um."
+inactive:
+  none: "<prefix> <green>Keine Lands sind länger als {days} Tage inaktiv."
+  header: "<prefix> <yellow>{count} Lands sind länger als {days} Tage inaktiv:"
+  entry: " <gray>• <white>{land}</white> von {owner} <dark_gray>({size} Chunks, zuletzt aktiv {since})"
+  auto: "<gray>Sie werden bei der nächsten automatischen Prüfung freigegeben. Sofort: <yellow>/claim admin inactive clean"
+  manual: "<gray>Automatisches Freigeben ist aus. Freigeben mit <yellow>/claim admin inactive clean"
+  cleaned: "<prefix> <green>{count} inaktive Lands freigegeben."
