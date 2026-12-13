@@ -24,6 +24,8 @@ object HelpPage {
             Entry("/claim radius <1-10>", "radius"),
             Entry("/unclaim", "unclaim"),
             Entry("/unclaim all", "unclaim-all"),
+            Entry("/claim confirm", "confirm"),
+            Entry("/claim cancel", "cancel"),
             Entry("/claim map", "map"),
             Entry("/claim list", "list"),
             Entry("/claim limits", "limits"),
@@ -53,13 +55,23 @@ object HelpPage {
         HelpTopic.HISTORY to listOf(
             Entry("/claim history", "history"),
             Entry("/claim inspect", "inspect"),
-            Entry("/claim rollback", "rollback", permission = "landclaim.rollback"),
+            Entry("/claim rollback preview [filter]", "rollback", permission = "landclaim.rollback"),
+            Entry("/claim rollback confirm", "rollback-confirm", permission = "landclaim.rollback"),
+            Entry("/claim rollback jobs", "rollback-jobs", permission = "landclaim.rollback"),
+            Entry("/claim rollback undo <job>", "rollback-undo", permission = "landclaim.rollback"),
         ),
         HelpTopic.ADMIN to listOf(
             Entry("/claim admin", "admin"),
             Entry("/claim admin bypass", "admin-bypass"),
             Entry("/claim admin reload", "admin-reload"),
             Entry("/claim admin inactive", "admin-inactive"),
+            Entry("/claim admin inactive clean", "admin-inactive-clean"),
+            Entry("/claim admin unclaim", "admin-unclaim"),
+            Entry("/claim admin delete", "admin-delete"),
+            Entry("/claim admin transfer <player>", "admin-transfer"),
+            Entry("/claim admin limits <player>", "admin-limits"),
+            Entry("/claim admin repair", "admin-repair"),
+            Entry("/claim admin update", "admin-update"),
         ),
     )
 

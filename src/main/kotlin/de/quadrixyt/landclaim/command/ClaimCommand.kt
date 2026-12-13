@@ -39,10 +39,21 @@ class ClaimCommand(private val context: ClaimContext) {
     private val messages = context.messages
     private val dates = DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(ZoneId.systemDefault())
 
+    private val unclaimer = UnclaimCommand(context)
+
     @Execute
     fun claim(@Sender player: Player) {
         claimChunk(player, ChunkKey.of(player.location), confirmed = false)
     }
+
+    @Subcommand("claim")
+    fun claimHere(@Sender player: Player) = claim(player)
+
+    @Subcommand("unclaim")
+    fun unclaimHere(@Sender player: Player) = unclaimer.unclaim(player)
+
+    @Subcommand("unclaim all")
+    fun unclaimAll(@Sender player: Player) = unclaimer.all(player)
 
     private fun claimChunk(player: Player, chunk: ChunkKey, confirmed: Boolean) {
         context.rules.check(player, chunk)?.let { throw CommandException(it) }
@@ -116,7 +127,7 @@ class ClaimCommand(private val context: ClaimContext) {
         messages.send(player, if (context.confirmations.cancel(player.uniqueId)) "confirm.cancelled" else "confirm.nothing")
     }
 
-    @Subcommand("help")
+    @Subcommand("help", aliases = ["h"])
     fun help(@Sender sender: CommandSender, @Optional topic: HelpTopic?) {
         HelpPage.send(sender, messages, topic)
     }
@@ -228,7 +239,7 @@ class ClaimCommand(private val context: ClaimContext) {
         messages.send(player, "kick.done", "player" to target.name, "land" to land.name)
     }
 
-    @Subcommand("bans")
+    @Subcommand("bans", aliases = ["banlist"])
     fun bans(@Sender player: Player) {
         val land = target(player)
         if (!context.actions.can(player, land, LandPermission.MANAGE_MEMBERS)) throw CommandException("bans.no-permission")
@@ -257,13 +268,13 @@ class ClaimCommand(private val context: ClaimContext) {
                 "role" to messages.render(player, "names.role.${role.name}"),
                 "created" to dates.format(land.createdAt),
                 "anchor" to ChunkPos.format(land.anchor),
-                "id" to land.id.toString(),
                 "flags" to
                     LandFlag.entries.filter {
                         context.permissions.flag(land, it)
                     }.joinToString(", ") { it.name.lowercase() }.ifEmpty { "-" },
             ),
         )
+        if (context.actions.isAdmin(player)) messages.send(player, "info.id", "id" to land.id.toString())
         if (role != LandRole.VISITOR || land.setting(LandSetting.PUBLIC_MEMBER_LIST) || context.actions.isAdmin(player)) {
             val members = land.members.entries.joinToString(", ") { "${Messages.name(it.key)} (${it.value.name.lowercase()})" }
             messages.send(player, "info.members", "members" to members.ifEmpty { "-" })
@@ -309,7 +320,7 @@ class ClaimCommand(private val context: ClaimContext) {
         messages.send(player, "select.selected", "land" to chosen.name)
     }
 
-    @Subcommand("menu")
+    @Subcommand("menu", aliases = ["gui"])
     fun menu(@Sender player: Player) {
         val land = context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location))
         if (land != null && (land.role(player.uniqueId) != LandRole.VISITOR || context.actions.isAdmin(player))) {
@@ -319,7 +330,7 @@ class ClaimCommand(private val context: ClaimContext) {
         }
     }
 
-    @Subcommand("map")
+    @Subcommand("map", aliases = ["borders"])
     fun map(@Sender player: Player) {
         if (context.visualizer.toggle(player)) {
             messages.send(player, "map.particles-on", "seconds" to context.config().visualization.duration.seconds)
@@ -341,7 +352,7 @@ class ClaimCommand(private val context: ClaimContext) {
         }
     }
 
-    @Subcommand("trust")
+    @Subcommand("trust", aliases = ["add"])
     fun trust(@Sender player: Player, target: OfflinePlayer, @Optional role: LandRole?) {
         val land = target(player)
         val chosen = role ?: LandRole.MEMBER
@@ -357,7 +368,7 @@ class ClaimCommand(private val context: ClaimContext) {
         }
     }
 
-    @Subcommand("untrust")
+    @Subcommand("untrust", aliases = ["remove"])
     fun untrust(@Sender player: Player, target: OfflinePlayer) {
         val land = target(player)
         context.replies.handle(player, context.actions.setMember(player, land.id, target.uniqueId, null)) {

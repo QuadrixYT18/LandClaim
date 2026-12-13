@@ -24,6 +24,12 @@ permissions:
   landclaim.limit.chunks.unlimited:
     description: No limit for the number of chunks
     default: false
+  landclaim.inactivity.exempt:
+    description: Lands of this player are never released for inactivity
+    default: false
+  landclaim.teleport.bypass:
+    description: No warmup or cooldown for land teleports (/claim home, /claim visit)
+    default: false
   landclaim.admin:
     description: Administration commands
     default: op
