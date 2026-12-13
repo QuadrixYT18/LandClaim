@@ -13,4 +13,9 @@ data class UpdateCheckerSettings(
     val interval: Duration = Duration.ofHours(6),
     @Comment("Tell players with landclaim.admin.update about new versions when they join.")
     val notifyAdmins: Boolean = true,
+    @Comment(
+        "Download new versions automatically, check the file and install it on the next server restart.",
+        "The previous jar is kept in plugins/LandClaim/update-backups.",
+    )
+    val autoDownload: Boolean = false,
 )

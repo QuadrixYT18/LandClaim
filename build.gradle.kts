@@ -6,9 +6,9 @@ plugins {
 }
 
 group = "de.quadrixyt"
-version = "1.0.3"
+version = "1.0.4"
 
-val qavlenVersion = "v0.5.7"
+val qavlenVersion = "v0.5.9"
 val kotlinVersion = "2.4.21"
 val mariadbVersion = "3.5.11"
 val sqliteVersion = "3.55.0.0"
@@ -23,14 +23,20 @@ dependencies {
     compileOnly("me.clip:placeholderapi:2.12.3")
     compileOnly("de.bluecolored:bluemap-api:2.8.4")
 
-    implementation("com.github.QuadrixYT18.Qavlen:qavlen-paper:$qavlenVersion")
-    implementation("com.github.QuadrixYT18.Qavlen:qavlen-menu-paper:$qavlenVersion")
-    implementation("com.github.QuadrixYT18.Qavlen:qavlen-storage:$qavlenVersion")
-    implementation("com.github.QuadrixYT18.Qavlen:qavlen-serialization:$qavlenVersion")
-    implementation("com.github.QuadrixYT18.Qavlen:qavlen-updater:$qavlenVersion")
+    // Qavlen
+    implementation(platform("com.github.QuadrixYT18.Qavlen:qavlen-bom:$qavlenVersion"))
+
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-paper")
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-menu-paper")
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-storage")
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-storage-sqlite") {
+        exclude(group = "org.xerial", module = "sqlite-jdbc")
+    }
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-serialization")
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-updater-paper")
+
     ksp("com.github.QuadrixYT18.Qavlen:qavlen-commands-processor:$qavlenVersion")
 
-    // Downloaded by Paper through `libraries` in plugin.yml, only needed for compilation here.
     compileOnly("org.mariadb.jdbc:mariadb-java-client:$mariadbVersion")
 }
 

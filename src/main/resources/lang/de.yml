@@ -147,6 +147,7 @@ update:
   up-to-date: "<prefix> <green>LandClaim {version} ist aktuell."
   failed: "<prefix> <red>Update-Prüfung fehlgeschlagen: {reason}"
   disabled: "<prefix> <gray>Der Update-Checker ist deaktiviert."
+  staged: "<prefix> <green>Version <white>{version}</white> wurde heruntergeladen und wird beim nächsten Neustart installiert."
 names:
   "yes": "<green>Ja"
   "no": "<red>Nein"

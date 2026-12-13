@@ -62,6 +62,7 @@ import de.quadrixyt.qavlen.storage.DatabaseType
 import org.bukkit.command.CommandSender
 import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
+import java.nio.file.Path
 import java.util.Locale
 import java.util.logging.Level
 
@@ -91,11 +92,7 @@ class LandClaimPlugin : JavaPlugin() {
     override fun onEnable() {
         scheduler = PaperScheduler(this)
         val configError = loadConfig()
-        translations = Translations.builder()
-            .defaultLocale(Locale.forLanguageTag(config().language))
-            .editableResources(javaClass.classLoader, "lang", listOf(Locale.GERMAN, Locale.ENGLISH), dataPath.resolve("lang"))
-            .build()
-        messages = Messages(AdventureMessages(translations))
+        initializeMessages()
 
         val index = ClaimIndex()
         val permissions = LandPermissionService(config)
@@ -147,7 +144,7 @@ class LandClaimPlugin : JavaPlugin() {
         val sqlite = settings.type == DatabaseType.SQLITE && settings.url == null
         if (sqlite) {
             val name = settings.database.let { if ('.' in it) it else "$it.db" }
-            val file = java.nio.file.Path.of(name).let { if (it.isAbsolute) it else dataPath.resolve(it) }
+            val file = Path.of(name).let { if (it.isAbsolute) it else dataPath.resolve(it) }
             settings = settings.copy(database = file.toString())
         }
         val builder = Database.builder(settings)
@@ -170,41 +167,26 @@ class LandClaimPlugin : JavaPlugin() {
     ) {
         engine.attach(landService)
         val connectivity = LandConnectivityService(index, landService)
-        val claims =
-            ClaimService(landService, index, connectivity, LandMergeService(permissions), LandSplitService(connectivity), config, logger)
+        val claims = ClaimService(
+            landService,
+            index,
+            connectivity,
+            LandMergeService(permissions),
+            LandSplitService(connectivity),
+            config,
+            logger,
+        )
         val limits = ClaimLimitService(this, landService, config)
         val inactivityService = InactivityService(db, sqlDialect, landService, claims, limits, scheduler, config, logger)
         inactivity = inactivityService
         val auditService = AuditService(auditRepository, db, landService, scheduler, config, logger)
         audit = auditService
-        val rollbackRepository = RollbackRepository(db, sqlDialect, config().sync.serverId)
-        val rollbackService = RollbackService(
-            server,
-            RollbackPlanner(auditRepository, rollbackRepository, RollbackConflictDetector(db), config),
-            RollbackExecutor(server, rollbackRepository, scheduler, config, logger),
-            rollbackRepository,
-            auditService,
-            landService,
-            scheduler,
-            messages,
-            config,
-            logger,
-        )
+        val rollbackService = createRollbackService(db, landService, auditRepository, auditService)
         rollback = rollbackService
-        val updateService = UpdateService(pluginMeta.version, server.minecraftVersion, scheduler, messages, config, logger)
+        val updateService = UpdateService(this, scheduler, messages, config)
         updates = updateService
 
-        engine.state = ProtectionState.READY
-        register(
-            PlayerProtectionListener(engine, config),
-            EntityProtectionListener(engine, config),
-            MechanicsListener(engine),
-            AuditListener(auditService, engine, scheduler, config),
-            SessionListener(engine, messages, config, {
-                updateService.onJoin(it)
-                inactivityService.seen(it)
-            }, { inactivityService.seen(it) }),
-        )
+        registerProtectionListeners(auditService, updateService, inactivityService)
 
         val replies = Replies(messages, logger)
         val actions = LandActions(claims, permissions, config)
@@ -258,6 +240,71 @@ class LandClaimPlugin : JavaPlugin() {
             reload = ::reload,
             status = ::status,
         )
+        registerCommands(context, landService)
+
+        startSynchronization(landService)
+
+        registerIntegrations(landService, limits)
+
+        auditService.start()
+        rollbackService.start()
+        updateService.start()
+        inactivityService.start()
+        server.onlinePlayers.forEach(inactivityService::seen)
+        repairClaims(claims)
+
+        guardBlocking = true
+        logger.info("LandClaim is ready")
+    }
+
+    private fun initializeMessages() {
+        translations = Translations.builder()
+            .defaultLocale(Locale.forLanguageTag(config().language))
+            .editableResources(javaClass.classLoader, "lang", listOf(Locale.GERMAN, Locale.ENGLISH), dataPath.resolve("lang"))
+            .build()
+        messages = Messages(AdventureMessages(translations))
+    }
+
+    private fun createRollbackService(
+        db: Database,
+        landService: LandService,
+        auditRepository: AuditRepository,
+        auditService: AuditService,
+    ): RollbackService {
+        val rollbackRepository = RollbackRepository(db, sqlDialect, config().sync.serverId)
+        return RollbackService(
+            server,
+            RollbackPlanner(auditRepository, rollbackRepository, RollbackConflictDetector(db), config),
+            RollbackExecutor(server, rollbackRepository, scheduler, config, logger),
+            rollbackRepository,
+            auditService,
+            landService,
+            scheduler,
+            messages,
+            config,
+            logger,
+        )
+    }
+
+    private fun registerProtectionListeners(
+        auditService: AuditService,
+        updateService: UpdateService,
+        inactivityService: InactivityService,
+    ) {
+        engine.state = ProtectionState.READY
+        register(
+            PlayerProtectionListener(engine, config),
+            EntityProtectionListener(engine, config),
+            MechanicsListener(engine),
+            AuditListener(auditService, engine, scheduler, config),
+            SessionListener(engine, messages, config, {
+                updateService.onJoin(it)
+                inactivityService.seen(it)
+            }, { inactivityService.seen(it) }),
+        )
+    }
+
+    private fun registerCommands(context: ClaimContext, landService: LandService) {
         val dispatcher = CommandDispatcher(translations)
         dispatcher.argumentTypes.register(OfflinePlayerArgument(server))
         dispatcher.argumentTypes.register(LandNameArgument(landService))
@@ -265,7 +312,9 @@ class LandClaimPlugin : JavaPlugin() {
         val commands = PaperCommands(this, dispatcher, messages.adventure)
         commands.register(ClaimCommand(context))
         commands.register(UnclaimCommand(context))
+    }
 
+    private fun startSynchronization(landService: LandService) {
         if (config().sync.enabled) {
             scheduler.asyncTimer(config().sync.interval, config().sync.interval) {
                 landService.pollSync().exceptionally { error ->
@@ -274,25 +323,24 @@ class LandClaimPlugin : JavaPlugin() {
                 }
             }
         }
+    }
+
+    private fun registerIntegrations(landService: LandService, limits: ClaimLimitService) {
         if (config().blueMap.enabled && server.pluginManager.getPlugin("BlueMap") != null) {
             registerBlueMap(landService)
         }
         if (server.pluginManager.getPlugin("PlaceholderAPI") != null) {
             registerPlaceholders(landService, limits)
         }
-        auditService.start()
-        rollbackService.start()
-        updateService.start()
-        inactivityService.start()
-        server.onlinePlayers.forEach(inactivityService::seen)
+    }
+
+    private fun repairClaims(claims: ClaimService) {
         claims.repair().whenComplete { corrections, error ->
             when {
                 error != null -> logger.log(Level.SEVERE, "Consistency check of lands failed", error)
                 corrections > 0 -> logger.warning("Corrected $corrections inconsistent lands")
             }
         }
-        guardBlocking = true
-        logger.info("LandClaim is ready")
     }
 
     private fun registerPlaceholders(landService: LandService, limits: ClaimLimitService) {
