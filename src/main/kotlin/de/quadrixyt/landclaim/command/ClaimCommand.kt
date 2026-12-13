@@ -1,29 +1,20 @@
 package de.quadrixyt.landclaim.command
 
 import de.quadrixyt.landclaim.audit.AuditAction
-import de.quadrixyt.landclaim.audit.AuditService
 import de.quadrixyt.landclaim.claim.Actor
-import de.quadrixyt.landclaim.claim.ClaimLimitService
 import de.quadrixyt.landclaim.claim.ClaimOutcome
-import de.quadrixyt.landclaim.claim.ClaimService
-import de.quadrixyt.landclaim.claim.InactivityService
-import de.quadrixyt.landclaim.claim.LandService
-import de.quadrixyt.landclaim.claim.Limits
 import de.quadrixyt.landclaim.claim.MergeReport
-import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.gui.ClaimVisualizer
-import de.quadrixyt.landclaim.gui.LandMenus
+import de.quadrixyt.landclaim.claim.limit.Limits
+import de.quadrixyt.landclaim.command.argument.LandName
+import de.quadrixyt.landclaim.command.argument.VisitTarget
+import de.quadrixyt.landclaim.land.ChunkKey
+import de.quadrixyt.landclaim.land.ChunkPos
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandFlag
+import de.quadrixyt.landclaim.land.LandPermission
+import de.quadrixyt.landclaim.land.LandRole
+import de.quadrixyt.landclaim.land.LandSetting
 import de.quadrixyt.landclaim.message.Messages
-import de.quadrixyt.landclaim.model.ChunkKey
-import de.quadrixyt.landclaim.model.ChunkPos
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandFlag
-import de.quadrixyt.landclaim.model.LandPermission
-import de.quadrixyt.landclaim.model.LandRole
-import de.quadrixyt.landclaim.model.LandSetting
-import de.quadrixyt.landclaim.permission.LandPermissionService
-import de.quadrixyt.landclaim.protection.ProtectionEngine
-import de.quadrixyt.landclaim.rollback.RollbackService
 import de.quadrixyt.landclaim.storage.AuditQuery
 import de.quadrixyt.qavlen.commands.CommandException
 import de.quadrixyt.qavlen.commands.annotations.Arg
@@ -35,40 +26,12 @@ import de.quadrixyt.qavlen.commands.annotations.Permission
 import de.quadrixyt.qavlen.commands.annotations.Range
 import de.quadrixyt.qavlen.commands.annotations.Sender
 import de.quadrixyt.qavlen.commands.annotations.Subcommand
-import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.paper.SafeTeleport
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
-class ClaimContext(
-    val lands: LandService,
-    val claims: ClaimService,
-    val limits: ClaimLimitService,
-    val permissions: LandPermissionService,
-    val actions: LandActions,
-    val engine: ProtectionEngine,
-    val menus: LandMenus,
-    val visualizer: ClaimVisualizer,
-    val rules: ClaimRules,
-    val bulk: BulkClaims,
-    val teleports: Teleports,
-    val inspector: Inspector,
-    val selections: Selections,
-    val inactivity: InactivityService,
-    val audit: AuditService,
-    val rollback: RollbackService,
-    val confirmations: Confirmations,
-    val messages: Messages,
-    val replies: Replies,
-    val scheduler: PaperScheduler,
-    val config: () -> LandClaimConfig,
-    val updates: UpdateService,
-    val reload: () -> String?,
-    val status: (CommandSender) -> Unit,
-)
 
 @Command("claim", aliases = ["land", "lands"], description = "command.claim")
 @Permission("landclaim.use")
@@ -90,7 +53,7 @@ class ClaimCommand(private val context: ClaimContext) {
                 is ClaimOutcome.Done -> {
                     messages.send(player, outcome.key, outcome.placeholders)
                     outcome.report?.let { report(player, it) }
-                    showBorders(context, player)
+                    context.showBorders(player)
                 }
                 is ClaimOutcome.Confirm -> {
                     messages.send(player, outcome.key, outcome.placeholders)
@@ -180,7 +143,7 @@ class ClaimCommand(private val context: ClaimContext) {
             messages.send(player, "radius.done", "claimed" to summary.claimed, "owned" to summary.owned, "foreign" to summary.foreign)
             if (summary.overLimit > 0) messages.send(player, "radius.over-limit", "count" to summary.overLimit, "limit" to summary.limit)
             summary.stopped?.let { messages.send(player, "radius.stopped", "reason" to messages.render(player, it)) }
-            if (summary.claimed > 0) showBorders(context, player)
+            if (summary.claimed > 0) context.showBorders(player)
         }
     }
 
@@ -259,11 +222,8 @@ class ClaimCommand(private val context: ClaimContext) {
         ) {
             throw CommandException("kick.protected")
         }
-        if (context.lands.landAt(ChunkKey.of(target.location))?.id !=
-            land.id
-        ) {
-            throw CommandException("kick.not-inside", mapOf("player" to target.name))
-        }
+        val inside = context.lands.landAt(ChunkKey.of(target.location))?.id == land.id
+        if (!inside) throw CommandException("kick.not-inside", mapOf("player" to target.name))
         context.scheduler.entity(target, { eject(target, land, "kick.you-were-kicked") })
         messages.send(player, "kick.done", "player" to target.name, "land" to land.name)
     }
@@ -632,11 +592,8 @@ class ClaimCommand(private val context: ClaimContext) {
     fun adminLimits(@Sender sender: CommandSender, target: OfflinePlayer) {
         val usage = context.limits.usage(target.uniqueId)
         context.replies.handle(sender, context.limits.limits(target.uniqueId)) { limits ->
-            if (limits ==
-                null
-            ) {
-                return@handle messages.send(sender, "transfer.target-unknown-limits", "player" to (target.name ?: target.uniqueId))
-            }
+            val name = target.name ?: target.uniqueId
+            if (limits == null) return@handle messages.send(sender, "transfer.target-unknown-limits", "player" to name)
             messages.send(
                 sender,
                 "admin.limits",
@@ -698,53 +655,5 @@ class ClaimCommand(private val context: ClaimContext) {
         val land = target(player)
         if (!context.actions.can(player, land, permission)) throw CommandException("land.no-permission")
         return land
-    }
-}
-
-internal fun showBorders(context: ClaimContext, player: Player) {
-    val settings = context.config().visualization
-    if (!settings.showAfterClaim || context.visualizer.isShowing(player)) return
-    context.scheduler.entity(player, { context.visualizer.show(player, settings.afterClaimDuration) })
-}
-
-@Command("unclaim", description = "command.unclaim")
-@Permission("landclaim.use")
-class UnclaimCommand(private val context: ClaimContext) {
-    @Execute
-    fun unclaim(@Sender player: Player) {
-        run(player, ChunkKey.of(player.location), confirmed = false)
-    }
-
-    private fun run(player: Player, chunk: ChunkKey, confirmed: Boolean) {
-        val limits = context.limits.limits(player)
-        val future = context.claims.unclaim(Actor(player.uniqueId, player.name), chunk, limits, force = false, confirmed = confirmed)
-        context.replies.handle(player, future) { outcome ->
-            when (outcome) {
-                is ClaimOutcome.Done -> {
-                    context.messages.send(player, outcome.key, outcome.placeholders)
-                    showBorders(context, player)
-                }
-                is ClaimOutcome.Confirm -> {
-                    context.messages.send(player, outcome.key, outcome.placeholders)
-                    context.messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)
-                    context.confirmations.request(player.uniqueId) {
-                        context.scheduler.entity(player, { run(player, chunk, confirmed = true) })
-                    }
-                }
-            }
-        }
-    }
-
-    @Subcommand("all")
-    fun all(@Sender player: Player) {
-        val land = context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
-        if (land.owner != player.uniqueId) throw CommandException("unclaim.not-owner")
-        context.messages.send(player, "unclaim.confirm-all", "land" to land.name, "size" to land.size)
-        context.messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)
-        context.confirmations.request(player.uniqueId) {
-            context.replies.handle(player, context.claims.delete(Actor(player.uniqueId, player.name), land.id, force = false)) {
-                if (it is ClaimOutcome.Done) context.messages.send(player, it.key, it.placeholders)
-            }
-        }
     }
 }

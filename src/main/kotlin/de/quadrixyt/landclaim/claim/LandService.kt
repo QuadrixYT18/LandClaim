@@ -1,9 +1,9 @@
 package de.quadrixyt.landclaim.claim
 
 import de.quadrixyt.landclaim.config.SyncSettings
-import de.quadrixyt.landclaim.model.ChunkKey
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandChangeSet
+import de.quadrixyt.landclaim.land.ChunkKey
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandChangeSet
 import de.quadrixyt.landclaim.storage.AuditRepository
 import de.quadrixyt.landclaim.storage.LandRepository
 import de.quadrixyt.qavlen.storage.Database
@@ -15,12 +15,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
-
-class Mutation<T>(val changes: LandChangeSet, val value: T) {
-    companion object {
-        fun <T> none(value: T): Mutation<T> = Mutation(LandChangeSet(), value)
-    }
-}
 
 class LandService(
     private val index: ClaimIndex,

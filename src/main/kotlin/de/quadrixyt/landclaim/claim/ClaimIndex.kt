@@ -1,7 +1,7 @@
 package de.quadrixyt.landclaim.claim
 
-import de.quadrixyt.landclaim.model.ChunkKey
-import de.quadrixyt.landclaim.model.ChunkPos
+import de.quadrixyt.landclaim.land.ChunkKey
+import de.quadrixyt.landclaim.land.ChunkPos
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 

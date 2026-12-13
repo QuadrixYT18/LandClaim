@@ -1,12 +1,10 @@
 package de.quadrixyt.landclaim.claim
 
-import de.quadrixyt.landclaim.model.ChunkPos
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandSetting
+import de.quadrixyt.landclaim.land.ChunkPos
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandSetting
 import java.time.Instant
 import java.util.UUID
-
-data class SplitPlan(val keeper: Land, val created: List<Land>)
 
 class LandSplitService(private val connectivity: LandConnectivityService) {
     fun components(remaining: Set<Long>): List<Set<Long>> = connectivity.components(remaining)

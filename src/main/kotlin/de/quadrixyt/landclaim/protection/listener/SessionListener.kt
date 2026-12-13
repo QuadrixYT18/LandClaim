@@ -1,8 +1,9 @@
 package de.quadrixyt.landclaim.protection.listener
 
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandSetting
 import de.quadrixyt.landclaim.message.Messages
-import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.protection.ProtectionEngine
 import de.quadrixyt.landclaim.protection.ProtectionState
 import de.quadrixyt.qavlen.paper.SafeTeleport
@@ -107,6 +108,6 @@ class SessionListener(
         }
     }
 
-    private fun denial(player: Player, land: de.quadrixyt.landclaim.model.Land): String =
+    private fun denial(player: Player, land: Land): String =
         if (player.uniqueId in land.bans) "land.banned" else "land.entry-denied"
 }

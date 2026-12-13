@@ -1,9 +1,10 @@
 package de.quadrixyt.landclaim.protection.listener
 
 import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandFlag
-import de.quadrixyt.landclaim.model.LandPermission
+import de.quadrixyt.landclaim.land.ChunkPos
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandFlag
+import de.quadrixyt.landclaim.land.LandPermission
 import de.quadrixyt.landclaim.protection.BlockCategories
 import de.quadrixyt.landclaim.protection.ProtectionEngine
 import org.bukkit.block.Block
@@ -257,7 +258,7 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
     private fun filter(blocks: MutableList<Block>, source: Land?, mob: Boolean) {
         val cache = HashMap<Long, Boolean>()
         blocks.removeIf { block ->
-            val key = de.quadrixyt.landclaim.model.ChunkPos.pack(block.x shr 4, block.z shr 4)
+            val key = ChunkPos.pack(block.x shr 4, block.z shr 4)
             !cache.getOrPut(key) {
                 val land = engine.landAt(block)
                 engine.flag(land, LandFlag.EXPLOSIONS) &&

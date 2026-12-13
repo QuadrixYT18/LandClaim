@@ -229,12 +229,9 @@ class RollbackExecutor(
         return when (row.containerMode) {
             ContainerMode.TAKE_OUT -> {
                 val removed = remove(inventory, item, row.amount)
-                if (removed ==
-                    0
-                ) {
-                    row.result(EntryState.SKIPPED, "ITEMS_GONE")
-                } else {
-                    row.copy(state = EntryState.APPLIED, amount = removed, reason = null)
+                when (removed) {
+                    0 -> row.result(EntryState.SKIPPED, "ITEMS_GONE")
+                    else -> row.copy(state = EntryState.APPLIED, amount = removed, reason = null)
                 }
             }
             ContainerMode.PUT_BACK -> {
@@ -244,12 +241,9 @@ class RollbackExecutor(
                 val leftover = add(inventory, item, confiscated)
                 if (leftover > 0) add(actor.inventory, item, leftover).let { rest -> if (rest > 0) dropAt(actor.location, item, rest) }
                 val moved = confiscated - leftover
-                if (moved ==
-                    0
-                ) {
-                    row.result(EntryState.SKIPPED, "CONTAINER_FULL")
-                } else {
-                    row.copy(state = EntryState.APPLIED, amount = moved, reason = null)
+                when (moved) {
+                    0 -> row.result(EntryState.SKIPPED, "CONTAINER_FULL")
+                    else -> row.copy(state = EntryState.APPLIED, amount = moved, reason = null)
                 }
             }
             ContainerMode.RESTORE_INTO -> {
@@ -276,13 +270,8 @@ class RollbackExecutor(
             val stack = contents[slot] ?: continue
             if (!stack.isSimilar(item)) continue
             val take = minOf(remaining, stack.amount)
-            if (take ==
-                stack.amount
-            ) {
-                inventory.setItem(slot, null)
-            } else {
-                inventory.setItem(slot, stack.clone().apply { this.amount -= take })
-            }
+            val rest = stack.amount - take
+            inventory.setItem(slot, if (rest == 0) null else stack.asQuantity(rest))
             remaining -= take
             if (remaining == 0) break
         }

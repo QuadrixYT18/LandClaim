@@ -2,34 +2,35 @@ package de.quadrixyt.landclaim
 
 import de.quadrixyt.landclaim.audit.AuditListener
 import de.quadrixyt.landclaim.audit.AuditService
+import de.quadrixyt.landclaim.audit.Inspector
+import de.quadrixyt.landclaim.claim.BulkClaims
 import de.quadrixyt.landclaim.claim.ClaimIndex
-import de.quadrixyt.landclaim.claim.ClaimLimitService
+import de.quadrixyt.landclaim.claim.ClaimRules
 import de.quadrixyt.landclaim.claim.ClaimService
 import de.quadrixyt.landclaim.claim.InactivityService
+import de.quadrixyt.landclaim.claim.LandActions
 import de.quadrixyt.landclaim.claim.LandConnectivityService
 import de.quadrixyt.landclaim.claim.LandMergeService
 import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.LandSplitService
-import de.quadrixyt.landclaim.command.BulkClaims
+import de.quadrixyt.landclaim.claim.Selections
+import de.quadrixyt.landclaim.claim.limit.ClaimLimitService
 import de.quadrixyt.landclaim.command.ClaimCommand
 import de.quadrixyt.landclaim.command.ClaimContext
-import de.quadrixyt.landclaim.command.ClaimRules
 import de.quadrixyt.landclaim.command.Confirmations
-import de.quadrixyt.landclaim.command.LandActions
-import de.quadrixyt.landclaim.command.LandNameArgument
-import de.quadrixyt.landclaim.command.OfflinePlayerArgument
 import de.quadrixyt.landclaim.command.Replies
-import de.quadrixyt.landclaim.command.Teleports
 import de.quadrixyt.landclaim.command.UnclaimCommand
-import de.quadrixyt.landclaim.command.UpdateService
-import de.quadrixyt.landclaim.command.VisitTargetArgument
+import de.quadrixyt.landclaim.command.argument.LandNameArgument
+import de.quadrixyt.landclaim.command.argument.OfflinePlayerArgument
+import de.quadrixyt.landclaim.command.argument.VisitTargetArgument
 import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.gui.ClaimVisualizer
-import de.quadrixyt.landclaim.gui.LandMenus
-import de.quadrixyt.landclaim.map.BlueMapLayer
-import de.quadrixyt.landclaim.message.LandClaimExpansion
+import de.quadrixyt.landclaim.integration.LandClaimExpansion
+import de.quadrixyt.landclaim.integration.UpdateService
+import de.quadrixyt.landclaim.integration.bluemap.BlueMapLayer
+import de.quadrixyt.landclaim.land.LandPermissionService
+import de.quadrixyt.landclaim.menu.LandMenus
+import de.quadrixyt.landclaim.menu.MenuContext
 import de.quadrixyt.landclaim.message.Messages
-import de.quadrixyt.landclaim.permission.LandPermissionService
 import de.quadrixyt.landclaim.protection.ProtectionEngine
 import de.quadrixyt.landclaim.protection.ProtectionState
 import de.quadrixyt.landclaim.protection.listener.EntityProtectionListener
@@ -45,6 +46,8 @@ import de.quadrixyt.landclaim.storage.LandRepository
 import de.quadrixyt.landclaim.storage.RollbackRepository
 import de.quadrixyt.landclaim.storage.Schema
 import de.quadrixyt.landclaim.storage.SqlDialect
+import de.quadrixyt.landclaim.teleport.Teleports
+import de.quadrixyt.landclaim.visual.ClaimVisualizer
 import de.quadrixyt.qavlen.adventure.AdventureMessages
 import de.quadrixyt.qavlen.commands.CommandDispatcher
 import de.quadrixyt.qavlen.config.ConfigException
@@ -209,14 +212,26 @@ class LandClaimPlugin : JavaPlugin() {
         val rules = ClaimRules(config)
         val bulk = BulkClaims(landService, claims, limits, rules, messages, replies, config)
         register(bulk)
-        val inspector = de.quadrixyt.landclaim.command.Inspector(landService, permissions, auditService, messages, replies, config)
+        val inspector = Inspector(landService, permissions, auditService, messages, replies, config)
         register(inspector)
         val paperMenus = PaperMenus(this)
         guiMenus = paperMenus
         val teleports = Teleports(server, scheduler, messages, config)
         val visualizer = ClaimVisualizer(landService, scheduler, config)
-        val menus =
-            LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, teleports, visualizer, config)
+        val menuContext = MenuContext(
+            server = server,
+            lands = landService,
+            actions = actions,
+            permissions = permissions,
+            messages = messages,
+            replies = replies,
+            scheduler = scheduler,
+            menus = paperMenus,
+            teleports = teleports,
+            visualizer = visualizer,
+            config = config,
+        )
+        val menus = LandMenus(menuContext)
         val context = ClaimContext(
             lands = landService,
             claims = claims,
@@ -230,7 +245,7 @@ class LandClaimPlugin : JavaPlugin() {
             bulk = bulk,
             teleports = teleports,
             inspector = inspector,
-            selections = de.quadrixyt.landclaim.command.Selections(landService),
+            selections = Selections(landService),
             inactivity = inactivityService,
             audit = auditService,
             rollback = rollbackService,

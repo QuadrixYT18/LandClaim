@@ -2,11 +2,13 @@ package de.quadrixyt.landclaim.protection
 
 import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.config.LandClaimConfig
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandFlag
+import de.quadrixyt.landclaim.land.LandPermission
+import de.quadrixyt.landclaim.land.LandPermissionService
+import de.quadrixyt.landclaim.land.LandRole
+import de.quadrixyt.landclaim.land.LandSetting
 import de.quadrixyt.landclaim.message.Messages
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandFlag
-import de.quadrixyt.landclaim.model.LandPermission
-import de.quadrixyt.landclaim.permission.LandPermissionService
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.block.Block
@@ -20,14 +22,6 @@ import org.bukkit.projectiles.BlockProjectileSource
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Logger
-
-enum class ProtectionState {
-    LOADING,
-
-    READY,
-
-    LOCKDOWN,
-}
 
 class ProtectionEngine(
     private val permissions: LandPermissionService,
@@ -109,8 +103,8 @@ class ProtectionEngine(
     fun mayEnter(player: Player, land: Land?): Boolean {
         if (land == null) return true
         val banned = player.uniqueId in land.bans
-        val closed = land.setting(de.quadrixyt.landclaim.model.LandSetting.DENY_VISITOR_ENTRY) &&
-            land.role(player.uniqueId) == de.quadrixyt.landclaim.model.LandRole.VISITOR
+        val closed = land.setting(LandSetting.DENY_VISITOR_ENTRY) &&
+            land.role(player.uniqueId) == LandRole.VISITOR
         if (!banned && !closed) return true
         return isBypassing(player) || player.hasPermission(config().admin.managePermission)
     }

@@ -1,8 +1,8 @@
 package de.quadrixyt.landclaim.protection.listener
 
 import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.model.LandFlag
-import de.quadrixyt.landclaim.model.LandPermission
+import de.quadrixyt.landclaim.land.LandFlag
+import de.quadrixyt.landclaim.land.LandPermission
 import de.quadrixyt.landclaim.protection.BlockCategories
 import de.quadrixyt.landclaim.protection.ProtectionEngine
 import io.papermc.paper.event.player.PlayerOpenSignEvent

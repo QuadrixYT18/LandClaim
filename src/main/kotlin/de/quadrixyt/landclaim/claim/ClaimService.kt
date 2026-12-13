@@ -2,30 +2,17 @@ package de.quadrixyt.landclaim.claim
 
 import de.quadrixyt.landclaim.audit.AuditAction
 import de.quadrixyt.landclaim.audit.AuditRecord
+import de.quadrixyt.landclaim.claim.limit.Limits
+import de.quadrixyt.landclaim.claim.limit.Usage
 import de.quadrixyt.landclaim.config.LandClaimConfig
 import de.quadrixyt.landclaim.config.MergeMemberPolicy
-import de.quadrixyt.landclaim.model.ChunkKey
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandChangeSet
+import de.quadrixyt.landclaim.land.ChunkKey
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandChangeSet
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Logger
-
-class LandRejection(val key: String, val placeholders: Map<String, Any?> = emptyMap()) : RuntimeException(key, null, false, false)
-
-sealed interface ClaimOutcome {
-    data class Done(val key: String, val placeholders: Map<String, Any?>, val land: Land?, val report: MergeReport? = null) : ClaimOutcome
-
-    data class Confirm(val key: String, val placeholders: Map<String, Any?>, val report: MergeReport? = null) : ClaimOutcome
-}
-
-data class Actor(val uuid: UUID?, val name: String) {
-    companion object {
-        val CONSOLE = Actor(null, "Console")
-        val SYSTEM = Actor(null, "#landclaim")
-    }
-}
 
 class ClaimService(
     private val lands: LandService,
@@ -47,13 +34,8 @@ class ClaimService(
         lands.mutate {
             index.landId(chunk)?.let { existing ->
                 val land = lands.land(existing)
-                throw if (land?.owner ==
-                    owner
-                ) {
-                    LandRejection("claim.already-own")
-                } else {
-                    LandRejection("claim.already-claimed", mapOf("owner" to land?.owner))
-                }
+                if (land?.owner == owner) throw LandRejection("claim.already-own")
+                throw LandRejection("claim.already-claimed", mapOf("owner" to land?.owner))
             }
             val adjacent = connectivity.adjacentLands(chunk.world, chunk.packed, owner)
             val usage = Usage(lands.landCount(owner), lands.chunkCount(owner))

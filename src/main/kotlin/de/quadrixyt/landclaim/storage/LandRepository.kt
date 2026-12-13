@@ -1,21 +1,19 @@
 package de.quadrixyt.landclaim.storage
 
-import de.quadrixyt.landclaim.model.ChunkKey
-import de.quadrixyt.landclaim.model.ChunkPos
-import de.quadrixyt.landclaim.model.Land
-import de.quadrixyt.landclaim.model.LandChangeSet
-import de.quadrixyt.landclaim.model.LandFlag
-import de.quadrixyt.landclaim.model.LandHome
-import de.quadrixyt.landclaim.model.LandPermission
-import de.quadrixyt.landclaim.model.LandRole
-import de.quadrixyt.landclaim.model.LandSetting
+import de.quadrixyt.landclaim.land.ChunkKey
+import de.quadrixyt.landclaim.land.ChunkPos
+import de.quadrixyt.landclaim.land.Land
+import de.quadrixyt.landclaim.land.LandChangeSet
+import de.quadrixyt.landclaim.land.LandFlag
+import de.quadrixyt.landclaim.land.LandHome
+import de.quadrixyt.landclaim.land.LandPermission
+import de.quadrixyt.landclaim.land.LandRole
+import de.quadrixyt.landclaim.land.LandSetting
 import de.quadrixyt.qavlen.storage.Database
 import de.quadrixyt.qavlen.storage.SqlSession
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
-
-class ConcurrentLandModificationException(message: String) : RuntimeException(message)
 
 class LandRepository(private val database: Database, private val dialect: SqlDialect, private val logger: Logger) {
     fun loadAll(): List<Land> = database.transaction { load(it, null) }

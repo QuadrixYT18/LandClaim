@@ -6,14 +6,6 @@ import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import org.bukkit.command.CommandSender
 
-enum class HelpTopic(val permission: String? = null) {
-    CLAIMS,
-    LANDS,
-    MEMBERS,
-    HISTORY,
-    ADMIN("landclaim.admin"),
-}
-
 object HelpPage {
     private data class Entry(val usage: String, val key: String, val permission: String? = null)
 

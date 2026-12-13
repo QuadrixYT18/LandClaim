@@ -294,5 +294,3 @@ class RollbackService(
 
     private fun key(sender: CommandSender): String = (sender as? Player)?.uniqueId?.toString() ?: "console:${sender.name}"
 }
-
-class RollbackRejection(val key: String, val placeholders: Map<String, Any?> = emptyMap()) : RuntimeException(key, null, false, false)

@@ -1,7 +1,8 @@
 package de.quadrixyt.landclaim.claim
 
+import de.quadrixyt.landclaim.claim.limit.ClaimLimitService
 import de.quadrixyt.landclaim.config.LandClaimConfig
-import de.quadrixyt.landclaim.model.Land
+import de.quadrixyt.landclaim.land.Land
 import de.quadrixyt.landclaim.storage.SqlDialect
 import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.storage.Database

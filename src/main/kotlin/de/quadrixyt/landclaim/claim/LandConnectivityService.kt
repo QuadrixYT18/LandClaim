@@ -1,7 +1,7 @@
 package de.quadrixyt.landclaim.claim
 
-import de.quadrixyt.landclaim.model.ChunkPos
-import de.quadrixyt.landclaim.model.Land
+import de.quadrixyt.landclaim.land.ChunkPos
+import de.quadrixyt.landclaim.land.Land
 import java.util.ArrayDeque
 import java.util.UUID
 

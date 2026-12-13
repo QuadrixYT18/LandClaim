@@ -5,90 +5,6 @@ import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
 
-enum class JobKind { ROLLBACK, UNDO }
-
-enum class JobStatus { RUNNING, COMPLETED, FAILED, CANCELLED }
-
-enum class EntryState { PENDING, APPLIED, SKIPPED, FAILED, UNDONE }
-
-enum class RowKind {
-    BLOCK,
-    CONTAINER,
-
-    ENTITY_SPAWN,
-
-    ENTITY_REMOVE,
-    ;
-
-    fun inverse(): RowKind = when (this) {
-        ENTITY_SPAWN -> ENTITY_REMOVE
-        ENTITY_REMOVE -> ENTITY_SPAWN
-        else -> this
-    }
-}
-
-enum class ContainerMode {
-    TAKE_OUT,
-
-    PUT_BACK,
-
-    RESTORE_INTO,
-
-    RETURN_TO_ACTOR,
-    ;
-
-    fun inverse(): ContainerMode = when (this) {
-        TAKE_OUT -> RESTORE_INTO
-        PUT_BACK -> RETURN_TO_ACTOR
-        RESTORE_INTO -> TAKE_OUT
-        RETURN_TO_ACTOR -> PUT_BACK
-    }
-}
-
-data class RollbackJob(
-    val id: Long,
-    val kind: JobKind,
-    val status: JobStatus,
-    val createdAt: Instant,
-    val finishedAt: Instant?,
-    val creator: UUID?,
-    val creatorName: String,
-    val parameters: String,
-    val undoOf: Long?,
-    val total: Int,
-    val applied: Int,
-    val skipped: Int,
-    val failed: Int,
-    val error: String?,
-)
-
-data class RollbackRow(
-    val jobId: Long,
-    val auditId: Long,
-    val state: EntryState,
-    val world: UUID,
-    val x: Int,
-    val y: Int,
-    val z: Int,
-    val target: String?,
-    val expected: String?,
-    val previous: String?,
-    val item: String?,
-    val amount: Int,
-    val containerMode: ContainerMode?,
-    val actor: UUID?,
-    val reason: String? = null,
-    val kind: RowKind = if (containerMode != null) RowKind.CONTAINER else RowKind.BLOCK,
-    val targetTile: String? = null,
-    val previousTile: String? = null,
-) {
-    val isContainer: Boolean get() = kind == RowKind.CONTAINER
-
-    val isEntity: Boolean get() = kind == RowKind.ENTITY_SPAWN || kind == RowKind.ENTITY_REMOVE
-
-    val isBlock: Boolean get() = kind == RowKind.BLOCK
-}
-
 class RollbackRepository(private val database: Database, private val dialect: SqlDialect, private val serverId: String) {
     fun create(
         kind: JobKind,
@@ -243,10 +159,12 @@ class RollbackRepository(private val database: Database, private val dialect: Sq
     fun recent(limit: Int): List<RollbackJob> = database.query("SELECT * FROM lc_rollback_jobs ORDER BY id DESC LIMIT ?", ::job, limit)
 
     fun hasUndo(jobId: Long): Boolean =
-        database.queryFirst("SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1", {
-            it.getLong(1)
-        }, jobId, JobStatus.FAILED.name) !=
-            null
+        database.queryFirst(
+            "SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1",
+            { it.getLong(1) },
+            jobId,
+            JobStatus.FAILED.name,
+        ) != null
 
     fun purge(before: Instant): Int = database.update(
         "DELETE FROM lc_rollback_jobs WHERE status <> ? AND created_at < ?" + dialect.deleteLimit(1000),

@@ -1,6 +1,6 @@
 package de.quadrixyt.landclaim.protection
 
-import de.quadrixyt.landclaim.model.LandPermission
+import de.quadrixyt.landclaim.land.LandPermission
 import org.bukkit.Material
 import org.bukkit.Tag
 import org.bukkit.block.Block
