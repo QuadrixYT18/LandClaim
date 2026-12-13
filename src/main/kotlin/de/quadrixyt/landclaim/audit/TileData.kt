@@ -32,14 +32,6 @@ import org.bukkit.entity.EntityType
 import org.bukkit.inventory.BlockInventoryHolder
 import java.util.UUID
 
-/**
- * Captures and restores block-entity data that Paper exposes: custom names, sign texts, banner patterns, skull
- * profiles, spawner types, command blocks, decorated pot sherds and beacon effects.
- *
- * Inventories, records, campfire items, bees and brushable items are deliberately not captured: they drop or leave
- * when the block is destroyed, so restoring them would duplicate items. [losesContents] reports such blocks, which
- * are therefore only partially restorable.
- */
 object TileData {
     private val components = GsonComponentSerializer.gson()
 
@@ -94,7 +86,6 @@ object TileData {
         return if (json.size() == 0) null else json.toString()
     }
 
-    /** Applies data captured by [capture] to the block entity at [block]. Unknown or mismatching parts are ignored. */
     fun apply(block: Block, data: String) {
         val json = JsonParser.parseString(data).asJsonObject
         val state = block.getState(false) as? TileState ?: return
@@ -145,7 +136,6 @@ object TileData {
         state.update(true, false)
     }
 
-    /** Whether destroying this block drops or releases contents that a rollback must not recreate. */
     fun losesContents(state: BlockState): Boolean = when (state) {
         is BlockInventoryHolder -> state.inventory.contents.any { it != null && !it.type.isAir }
         is Jukebox -> state.hasRecord()

@@ -28,7 +28,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
-/** In-game menus for lands, members, roles, flags and settings. Built on Qavlen's [Menu] and [PaginatedMenu]. */
 class LandMenus(
     private val server: Server,
     private val lands: LandService,
@@ -40,8 +39,6 @@ class LandMenus(
     private val config: () -> LandClaimConfig,
 ) {
     private val dates = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault())
-
-    // ---- Main ----------------------------------------------------------------------------------------------------
 
     fun openMain(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return messages.send(player, "land.not-found")
@@ -68,8 +65,6 @@ class LandMenus(
         "world" to (server.getWorld(land.world)?.name ?: land.world.toString()),
         "anchor" to ChunkPos.format(land.anchor),
     )
-
-    // ---- Members -------------------------------------------------------------------------------------------------
 
     fun openMembers(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
@@ -151,8 +146,6 @@ class LandMenus(
         menu.open(player)
     }
 
-    // ---- Roles ---------------------------------------------------------------------------------------------------
-
     fun openRoles(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
@@ -200,8 +193,6 @@ class LandMenus(
         menu.fillEmpty(filler())
         menu.open(player)
     }
-
-    // ---- Flags and settings --------------------------------------------------------------------------------------
 
     fun openFlags(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
@@ -255,8 +246,6 @@ class LandMenus(
         menu.open(player)
     }
 
-    // ---- Land list -----------------------------------------------------------------------------------------------
-
     fun openList(player: Player) {
         val locale = messages.locale(player)
         val entries = lands.landsOf(player.uniqueId) + lands.landsWithMember(player.uniqueId)
@@ -278,9 +267,6 @@ class LandMenus(
         menu.open(player)
     }
 
-    // ---- Helpers -------------------------------------------------------------------------------------------------
-
-    /** Runs a change and reopens the menu on the player's thread when it succeeded. */
     private fun <T> run(click: MenuClick, future: CompletableFuture<T>, reopen: () -> Unit) {
         val player = click.player
         replies.handle(player, future) { scheduler.entity(player, { if (player.isOnline) reopen() }) }

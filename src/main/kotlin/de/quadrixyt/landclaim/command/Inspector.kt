@@ -21,11 +21,6 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * `/claim inspect`: while enabled, a left click shows the history of the clicked block and a right click the history of
- * the position in front of it (where blocks were placed or removed). Clicks are cancelled, so nothing is changed.
- * The history is read asynchronously from the audit log.
- */
 class Inspector(
     private val lands: LandService,
     private val permissions: LandPermissionService,
@@ -37,7 +32,6 @@ class Inspector(
     private val active = ConcurrentHashMap.newKeySet<UUID>()
     private val dates = DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(ZoneId.systemDefault())
 
-    /** Toggles inspect mode and returns the new state. */
     fun toggle(player: Player): Boolean = if (active.remove(player.uniqueId)) false else active.add(player.uniqueId)
 
     @EventHandler(priority = EventPriority.LOWEST)

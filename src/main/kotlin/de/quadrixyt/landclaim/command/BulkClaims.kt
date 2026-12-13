@@ -21,9 +21,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ConcurrentHashMap
 
-/** World rules that apply to every claim: claiming enabled in the world and outside the spawn area. */
 class ClaimRules(private val config: () -> LandClaimConfig) {
-    /** A rejection key, or null when [chunk] may be claimed in [player]'s world. */
     fun check(player: Player, chunk: ChunkKey): String? {
         val rules = config().worldRules(player.world.name)
         if (!rules.claimingEnabled) return "claim.world-disabled"
@@ -39,10 +37,6 @@ class ClaimRules(private val config: () -> LandClaimConfig) {
     }
 }
 
-/**
- * `/claim auto` claims every free chunk the player walks into; `/claim radius` claims a square around the player.
- * Both use the normal claim logic, so limits, merges and protection rules are exactly the same as for `/claim`.
- */
 class BulkClaims(
     private val lands: LandService,
     private val claims: ClaimService,
@@ -55,7 +49,6 @@ class BulkClaims(
     private val auto = ConcurrentHashMap.newKeySet<UUID>()
     private val busy = ConcurrentHashMap.newKeySet<UUID>()
 
-    /** Toggles auto claiming and returns the new state. Claims the current chunk right away when enabled. */
     fun toggleAuto(player: Player): Boolean {
         if (auto.remove(player.uniqueId)) return false
         auto += player.uniqueId
@@ -105,22 +98,15 @@ class BulkClaims(
         }
     }
 
-    /** Result of a radius claim. */
     data class Summary(
         var claimed: Int = 0,
         var owned: Int = 0,
         var foreign: Int = 0,
         var stopped: String? = null,
-        /** Free chunks left out because the chunk limit would have been exceeded. */
         var overLimit: Int = 0,
         var limit: Int = 0,
     )
 
-    /**
-     * Claims the free chunks in a square of [radius] around the player, from the middle outwards so new chunks join
-     * the growing land. If the chunk limit does not allow the whole square, as many chunks as still fit are claimed,
-     * the closest first. [onStart] runs once it is clear that at least one chunk will be claimed.
-     */
     fun radius(player: Player, radius: Int, onStart: (Int) -> Unit): CompletableFuture<Summary> {
         val center = ChunkKey.of(player.location)
         rules.check(player, center)?.let { return CompletableFuture.failedFuture(LandRejection(it)) }
@@ -136,7 +122,6 @@ class BulkClaims(
         }
         val allowed = free.take(room).toSet()
         val summary = Summary(overLimit = free.size - allowed.size, limit = playerLimits.chunks)
-        // Chunks that do not fit are left out entirely; owned and foreign chunks are only counted.
         val chunks = square.filter { lands.landAt(it) != null || it in allowed }
         if (allowed.isNotEmpty()) onStart(allowed.size)
         return next(player, chunks, 0, playerLimits, summary)

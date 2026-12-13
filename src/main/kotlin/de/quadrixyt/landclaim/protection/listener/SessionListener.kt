@@ -16,7 +16,6 @@ import org.bukkit.event.vehicle.VehicleMoveEvent
 import org.bukkit.entity.Player
 import de.quadrixyt.qavlen.paper.SafeTeleport
 
-/** Lockdown handling, entry notifications and per-player cleanup. */
 class SessionListener(
     private val engine: ProtectionEngine,
     private val messages: Messages,
@@ -71,7 +70,6 @@ class SessionListener(
         }
     }
 
-    /** Players riding into a closed land are dismounted at the border. */
     @EventHandler(priority = EventPriority.MONITOR)
     fun onVehicleMove(event: VehicleMoveEvent) {
         val from = event.from

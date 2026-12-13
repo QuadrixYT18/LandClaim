@@ -7,10 +7,6 @@ import de.quadrixyt.landclaim.model.LandPermission
 import de.quadrixyt.landclaim.model.LandRole
 import java.util.UUID
 
-/**
- * Resolves what a player may do in a land. Order: owner, individual member permission, role permission, and finally
- * the VISITOR_INTERACTIONS flag, which can only grant the harmless interaction permissions to visitors.
- */
 class LandPermissionService(private val config: () -> LandClaimConfig) {
     fun has(land: Land, player: UUID, permission: LandPermission): Boolean {
         val role = land.role(player)
@@ -30,10 +26,6 @@ class LandPermissionService(private val config: () -> LandClaimConfig) {
 
     fun wildernessFlag(flag: LandFlag): Boolean = config().wildernessFlags[flag] ?: true
 
-    /**
-     * Whether [actor] may change the membership of [target]. Only the owner manages managers; managers need
-     * MANAGE_MEMBERS and can only handle members below their own role.
-     */
     fun canManageMember(land: Land, actor: UUID, target: UUID, newRole: LandRole?): Boolean {
         if (target == land.owner) return false
         val actorRole = land.role(actor)
@@ -44,7 +36,6 @@ class LandPermissionService(private val config: () -> LandClaimConfig) {
         return newRole == null || newRole.rank < actorRole.rank
     }
 
-    /** Whether [actor] may change a permission of [role]. Nobody can change the owner, managers only lower roles. */
     fun canEditRole(land: Land, actor: UUID, role: LandRole): Boolean {
         if (role == LandRole.OWNER) return false
         val actorRole = land.role(actor)

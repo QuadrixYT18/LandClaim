@@ -4,7 +4,6 @@ import de.quadrixyt.landclaim.storage.RollbackRow
 import java.time.Instant
 import java.util.UUID
 
-/** What should be rolled back. At least one of [actor], [land] or [radius] restricts the scope. */
 data class RollbackRequest(
     val actor: UUID?,
     val actorName: String?,
@@ -16,7 +15,6 @@ data class RollbackRequest(
     val radius: Int? = null,
     val land: UUID? = null,
     val landName: String? = null,
-    /** Also restore positions that were changed later by someone else (the current state is still checked). */
     val includeConflicts: Boolean = false,
 ) {
     fun describe(): String = buildList {
@@ -28,7 +26,6 @@ data class RollbackRequest(
     }.joinToString(" ")
 }
 
-/** A computed rollback that waits for confirmation. */
 data class RollbackPlan(
     val request: RollbackRequest,
     val rows: List<RollbackRow>,
@@ -41,6 +38,5 @@ data class RollbackPlan(
     val truncated: Boolean,
     val chunks: Int,
     val createdAt: Instant,
-    /** Set for undo plans. */
     val undoOf: Long? = null,
 )

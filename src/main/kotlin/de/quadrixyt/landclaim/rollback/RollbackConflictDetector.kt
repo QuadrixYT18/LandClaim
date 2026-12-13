@@ -5,17 +5,9 @@ import de.quadrixyt.landclaim.audit.AuditEntry
 import de.quadrixyt.qavlen.storage.Database
 import java.util.UUID
 
-/**
- * Detects legitimate changes that happened after the entries to be rolled back. A position that was changed later
- * by an action outside the plan is a conflict: rolling it back would silently overwrite that change.
- *
- * Executors additionally compare the live block with the state the newest planned entry left behind, so changes
- * that were never logged (pistons, growth, decay) are also detected right before writing.
- */
 class RollbackConflictDetector(private val database: Database) {
     data class Position(val world: UUID, val x: Int, val y: Int, val z: Int)
 
-    /** Positions of [planned] that have later, not rolled back block changes outside the plan. Blocking. */
     fun laterChanges(planned: List<AuditEntry>): Set<Position> {
         val blockEntries = planned.filter { it.record.action.blockChange && it.record.world != null }
         if (blockEntries.isEmpty()) return emptySet()

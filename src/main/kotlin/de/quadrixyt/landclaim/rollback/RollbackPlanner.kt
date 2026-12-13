@@ -13,11 +13,6 @@ import de.quadrixyt.landclaim.storage.RollbackRow
 import de.quadrixyt.landclaim.storage.RowKind
 import java.time.Instant
 
-/**
- * Turns a [RollbackRequest] into a [RollbackPlan]: loads the matching audit entries, separates restorable from
- * log-only actions, removes conflicting positions and prepares the rows for the executor. Blocking; runs on an
- * asynchronous thread.
- */
 class RollbackPlanner(
     private val audit: AuditRepository,
     private val jobs: RollbackRepository,
@@ -102,7 +97,6 @@ class RollbackPlanner(
         return summarize(request, rows, restorable.count { it.record.restorability == Restorability.PARTIAL }, conflictCount, logOnly.size, truncated, null)
     }
 
-    /** Plans the undo of a finished rollback from the rows it applied. */
     fun planUndo(job: RollbackJob, request: RollbackRequest): RollbackPlan {
         val applied = jobs.rows(job.id, EntryState.APPLIED)
         val rows = applied.map { row ->

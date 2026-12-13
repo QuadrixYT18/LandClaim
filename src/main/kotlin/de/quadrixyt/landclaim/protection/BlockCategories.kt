@@ -15,7 +15,6 @@ import org.bukkit.entity.Projectile
 import org.bukkit.entity.TNTPrimed
 import java.util.EnumSet
 
-/** Maps blocks and items to the land permission an interaction needs. */
 object BlockCategories {
     private val CONTAINERS: Set<Material> = materials {
         it in setOf(
@@ -43,12 +42,10 @@ object BlockCategories {
             )
     }
 
-    /** Blocks that are harvested by right-clicking and therefore count as breaking. */
     private val HARVEST: Set<Material> = materials {
         it in setOf(Material.SWEET_BERRY_BUSH, Material.CAVE_VINES, Material.CAVE_VINES_PLANT, Material.PUMPKIN) || it.name.startsWith("POTTED_")
     }
 
-    /** Items whose use on a block changes the world. */
     private val MODIFYING_ITEMS: Set<Material> = materials {
         Tag.ITEMS_HOES.isTagged(it) || Tag.ITEMS_AXES.isTagged(it) || Tag.ITEMS_SHOVELS.isTagged(it) || it in setOf(
             Material.FLINT_AND_STEEL, Material.FIRE_CHARGE, Material.HONEYCOMB, Material.BONE_MEAL, Material.ARMOR_STAND,
@@ -58,7 +55,6 @@ object BlockCategories {
             it.name.endsWith("_DYE") || it.name.endsWith("BUCKET") || it.name.endsWith("_HARNESS")
     }
 
-    /** The permission needed to right-click [block], or null when the interaction is harmless. */
     fun interaction(block: Block): LandPermission? {
         val type = block.type
         return when {
@@ -80,10 +76,6 @@ object BlockCategories {
 
     fun isFire(type: Material): Boolean = type == Material.FIRE || type == Material.SOUL_FIRE
 
-    /**
-     * Entities a land protects from players without ENTITIES permission: everything that is not a player, an enemy
-     * (monsters can be fought anywhere if configured) or a transient object.
-     */
     fun isProtectedEntity(entity: Entity, allowMonsterDamage: Boolean): Boolean = when (entity) {
         is Player, is Item, is ExperienceOrb, is Projectile, is FallingBlock, is TNTPrimed -> false
         is Enemy -> !allowMonsterDamage

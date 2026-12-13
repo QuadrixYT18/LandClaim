@@ -40,10 +40,6 @@ import org.bukkit.inventory.ItemStack
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Records changes after protection decided (MONITOR, ignoring cancelled events). Recording only captures data on the
- * event thread and hands it to [AuditService]; nothing here waits for the database.
- */
 class AuditListener(
     private val audit: AuditService,
     private val engine: ProtectionEngine,
@@ -51,8 +47,6 @@ class AuditListener(
     private val config: () -> LandClaimConfig,
 ) : Listener {
     private val air: String = Material.AIR.createBlockData().asString
-
-    // ---- Blocks --------------------------------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onBreak(event: BlockBreakEvent) {
@@ -88,7 +82,6 @@ class AuditListener(
         later(ActorInfo.environment("flow"), AuditAction.LIQUID_FLOW, event.toBlock.state)
     }
 
-    /** The resulting state is only known after the event; it is read one tick later on the block's region thread. */
     private fun later(actor: ActorInfo, action: AuditAction, before: BlockState) {
         if (!audit.inScope(before.location)) return
         scheduler.atLater(before.location, 1) { audit.block(actor, action, before, before.block.blockData.asString) }
@@ -128,14 +121,6 @@ class AuditListener(
         return if (data is org.bukkit.block.data.Waterlogged && data.isWaterlogged) Material.WATER.createBlockData().asString else air
     }
 
-    // ---- Containers ----------------------------------------------------------------------------------------------
-
-    /**
-     * Container changes are attributed per click: the contents are captured right before the first click of a player
-     * in a tick and compared one tick later, after the server applied it. Several viewers of one container are
-     * therefore told apart; only clicks of two players on the same container within the same tick are attributed to
-     * the first of them.
-     */
     private val pendingClicks = ConcurrentHashMap<Location, UUID>()
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -167,7 +152,6 @@ class AuditListener(
         }
     }
 
-    /** Hopper and hopper minecart transfers, logged as automated (not restorable) container changes. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onHopper(event: InventoryMoveItemEvent) {
         if (!config().audit.logHoppers) return
@@ -182,7 +166,6 @@ class AuditListener(
         else -> null
     }?.toBlockLocation()
 
-    /** Sums item amounts by item type and components; the keys are single items. */
     private fun count(contents: Array<ItemStack?>): Map<ItemStack, Int> {
         val result = LinkedHashMap<ItemStack, Int>()
         for (item in contents) {
@@ -191,8 +174,6 @@ class AuditListener(
         }
         return result
     }
-
-    // ---- Automated block changes -----------------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onExtend(event: BlockPistonExtendEvent) {
@@ -204,7 +185,6 @@ class AuditListener(
         piston(event.blocks, event.direction, event.block.getRelative(event.direction.oppositeFace))
     }
 
-    /** Every position a piston touches (sources, destinations, head) is compared before and after the move. */
     private fun piston(blocks: List<Block>, direction: org.bukkit.block.BlockFace, head: Block) {
         if (!config().audit.logPistons) return
         val positions = LinkedHashSet<Block>()
@@ -224,8 +204,6 @@ class AuditListener(
         val actor = event.player?.let { ActorInfo.of(it) } ?: ActorInfo.environment("growth")
         event.blocks.forEach { grown -> audit.block(actor, AuditAction.BLOCK_PLACE, grown.block.state, grown.blockData.asString) }
     }
-
-    // ---- Entities ------------------------------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onDeath(event: EntityDeathEvent) {

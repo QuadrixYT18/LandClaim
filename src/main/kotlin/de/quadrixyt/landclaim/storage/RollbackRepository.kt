@@ -11,15 +11,12 @@ enum class JobStatus { RUNNING, COMPLETED, FAILED, CANCELLED }
 
 enum class EntryState { PENDING, APPLIED, SKIPPED, FAILED, UNDONE }
 
-/** What a rollback row changes. */
 enum class RowKind {
     BLOCK,
     CONTAINER,
 
-    /** Spawns the entity stored in `target` (snapshot); `previous` receives the new entity UUID. */
     ENTITY_SPAWN,
 
-    /** Removes the entity with the UUID in `target`; `previous` receives its snapshot. */
     ENTITY_REMOVE,
     ;
 
@@ -30,18 +27,13 @@ enum class RowKind {
     }
 }
 
-/** How a container row is reverted. */
 enum class ContainerMode {
-    /** Items that were put into the container are taken out again. */
     TAKE_OUT,
 
-    /** Items that were taken out are confiscated from the actor and put back. */
     PUT_BACK,
 
-    /** Undo of TAKE_OUT: the removed items are put back into the container. */
     RESTORE_INTO,
 
-    /** Undo of PUT_BACK: the items are taken out of the container and returned to the actor. */
     RETURN_TO_ACTOR,
     ;
 
@@ -70,7 +62,6 @@ data class RollbackJob(
     val error: String?,
 )
 
-/** One planned change of a rollback job. */
 data class RollbackRow(
     val jobId: Long,
     val auditId: Long,
@@ -79,11 +70,8 @@ data class RollbackRow(
     val x: Int,
     val y: Int,
     val z: Int,
-    /** Block data to restore. */
     val target: String?,
-    /** Block data the position must currently have; otherwise the row is a conflict. */
     val expected: String?,
-    /** Block data found before the rollback changed it, used by undo. */
     val previous: String?,
     val item: String?,
     val amount: Int,
@@ -91,9 +79,7 @@ data class RollbackRow(
     val actor: UUID?,
     val reason: String? = null,
     val kind: RowKind = if (containerMode != null) RowKind.CONTAINER else RowKind.BLOCK,
-    /** Block-entity data to restore together with [target]. */
     val targetTile: String? = null,
-    /** Block-entity data found before the rollback, used by undo. */
     val previousTile: String? = null,
 ) {
     val isContainer: Boolean get() = kind == RowKind.CONTAINER
@@ -104,10 +90,6 @@ data class RollbackRow(
 }
 
 class RollbackRepository(private val database: Database, private val serverId: String) {
-    /**
-     * Creates a job and reserves its audit entries (or, for an undo, the rows of the job it undoes) in one
-     * transaction, so the same entries can never be part of two running jobs.
-     */
     fun create(
         kind: JobKind,
         creator: UUID?,
@@ -144,10 +126,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
         id
     }
 
-    /**
-     * Pending rows ordered by position, so all rows of one block position are processed together. When the limit cuts
-     * a position, its rows are left for the next call (unless the whole result is that single position).
-     */
     fun pending(jobId: Long, limit: Int): List<RollbackRow> {
         val rows = database.query(
             "SELECT e.*, a.actor FROM lc_rollback_entries e LEFT JOIN lc_audit a ON a.id = e.audit_id " +
@@ -165,7 +143,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
         )
     }
 
-    /** Marks every pending row of a cancelled job as skipped and releases its audit entries. */
     fun cancelPending(job: RollbackJob): Int = database.transaction { session ->
         if (job.kind == JobKind.ROLLBACK) {
             session.update(
@@ -188,7 +165,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
         ::row, jobId, state.name,
     )
 
-    /** Stores the results of one batch and updates the job counters in one transaction. */
     fun complete(job: RollbackJob, results: List<RollbackRow>) {
         if (results.isEmpty()) return
         database.transaction { session ->
@@ -198,7 +174,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
             )
             val released = results.filter { it.state != EntryState.APPLIED }
             if (job.kind == JobKind.ROLLBACK && released.isNotEmpty()) {
-                // Entries that were not rolled back stay available for later rollbacks.
                 session.batch("UPDATE lc_audit SET rolled_back_by = NULL WHERE id = ? AND rolled_back_by = ?", released.map { listOf(it.auditId, job.id) })
             }
             val undone = results.filter { it.state == EntryState.APPLIED }
@@ -228,7 +203,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
 
     fun job(id: Long): RollbackJob? = database.queryFirst("SELECT * FROM lc_rollback_jobs WHERE id = ?", ::job, id)
 
-    /** Running jobs of this server; jobs of other servers sharing the database belong to their worlds. */
     fun running(): List<RollbackJob> =
         database.query("SELECT * FROM lc_rollback_jobs WHERE status = ? AND server_id = ? ORDER BY id", ::job, JobStatus.RUNNING.name, serverId)
 
@@ -237,7 +211,6 @@ class RollbackRepository(private val database: Database, private val serverId: S
     fun hasUndo(jobId: Long): Boolean =
         database.queryFirst("SELECT id FROM lc_rollback_jobs WHERE undo_of = ? AND status <> ? LIMIT 1", { it.getLong(1) }, jobId, JobStatus.FAILED.name) != null
 
-    /** Removes finished jobs and their rows. Reservations in the audit log of purged jobs are kept as rolled back. */
     fun purge(before: Instant): Int = database.update(
         "DELETE FROM lc_rollback_jobs WHERE status <> ? AND created_at < ? LIMIT 1000",
         JobStatus.RUNNING.name, before.toEpochMilli(),

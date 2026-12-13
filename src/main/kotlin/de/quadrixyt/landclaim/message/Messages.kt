@@ -8,7 +8,6 @@ import org.bukkit.entity.Player
 import java.util.Locale
 import java.util.UUID
 
-/** Thin wrapper around Qavlen's [AdventureMessages] with pair-based placeholders. */
 class Messages(val adventure: AdventureMessages) {
     fun send(audience: Audience, key: String, vararg placeholders: Pair<String, Any?>) {
         adventure.send(audience, key, placeholders.toMap())
@@ -33,7 +32,6 @@ class Messages(val adventure: AdventureMessages) {
 
     fun locale(audience: Audience): Locale = adventure.locale(audience)
 
-    /** Replaces UUID values by player names, so services can return owners without resolving names themselves. */
     private fun resolve(placeholders: Map<String, Any?>): Map<String, Any?> =
         placeholders.mapValues { (_, value) -> if (value is UUID) name(value) else value }
 

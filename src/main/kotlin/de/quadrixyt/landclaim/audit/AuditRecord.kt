@@ -3,15 +3,11 @@ package de.quadrixyt.landclaim.audit
 import java.time.Instant
 import java.util.UUID
 
-/** How completely a logged action can be reverted with the data Paper provides. */
 enum class Restorability {
-    /** The previous state is stored completely and can be restored. */
     FULL,
 
-    /** The block can be restored, but block-entity data (sign text, container contents, banners) cannot. */
     PARTIAL,
 
-    /** Logged for the history only; Paper offers no safe way to restore it without duplicating items or entities. */
     NONE,
 }
 
@@ -53,11 +49,6 @@ enum class AuditAction(val restorability: Restorability, val world: Boolean = tr
     }
 }
 
-/**
- * One audit entry. For block changes [before] and [after] are block data strings and [beforeTile] the captured
- * block-entity data; for container changes [item] is the Base64 encoded item stack and [amount] the moved amount.
- * For removed entities [before] is the entity snapshot (SNBT), for placed entities [after] is the entity UUID.
- */
 data class AuditRecord(
     val time: Instant,
     val actor: UUID?,
@@ -77,5 +68,4 @@ data class AuditRecord(
     val beforeTile: String? = null,
 )
 
-/** A stored audit entry. */
 data class AuditEntry(val id: Long, val record: AuditRecord, val rolledBackBy: Long?)

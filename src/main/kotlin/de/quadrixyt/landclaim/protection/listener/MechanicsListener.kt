@@ -27,7 +27,6 @@ import org.bukkit.event.block.SpongeAbsorbEvent
 import org.bukkit.event.inventory.InventoryMoveItemEvent
 import org.bukkit.event.world.StructureGrowEvent
 
-/** Automated mechanics: pistons, liquids, fire, growth, dispensers, hoppers, redstone and sponges. */
 class MechanicsListener(private val engine: ProtectionEngine) : Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onExtend(event: BlockPistonExtendEvent) {
@@ -36,7 +35,6 @@ class MechanicsListener(private val engine: ProtectionEngine) : Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onRetract(event: BlockPistonRetractEvent) {
-        // Both neighbours along the axis are checked, so the result does not depend on how the direction is reported.
         if (!pistonAllowed(event.block, event.blocks, event.direction, includeHead = false) ||
             !pistonAllowed(event.block, event.blocks, event.direction.oppositeFace, includeHead = false)
         ) {
@@ -44,7 +42,6 @@ class MechanicsListener(private val engine: ProtectionEngine) : Listener {
         }
     }
 
-    /** Every moved block (also blocks dragged by slime and honey) must be allowed at its source and destination. */
     private fun pistonAllowed(piston: Block, blocks: List<Block>, direction: BlockFace, includeHead: Boolean): Boolean {
         if (includeHead && !engine.canAffect(piston, piston.getRelative(direction))) return false
         return blocks.all { engine.canAffect(piston, it) && engine.canAffect(piston, it.getRelative(direction)) }
@@ -140,10 +137,6 @@ class MechanicsListener(private val engine: ProtectionEngine) : Listener {
         }
     }
 
-    /**
-     * A block that loses its support because a neighbour in another land changed (torches, signs, carpets, rails
-     * attached across the border) stays in place instead of breaking. Only cross-chunk updates are inspected.
-     */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPhysics(event: BlockPhysicsEvent) {
         val block = event.block
@@ -153,7 +146,6 @@ class MechanicsListener(private val engine: ProtectionEngine) : Listener {
         if (!engine.canAffect(source, block)) event.isCancelled = true
     }
 
-    /** Copper golems may only move items into containers their own land may affect. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onTransport(event: ItemTransportingEntityValidateTargetEvent) {
         if (event.isAllowed && !engine.canAffect(event.entity.location, event.block.location)) event.isAllowed = false

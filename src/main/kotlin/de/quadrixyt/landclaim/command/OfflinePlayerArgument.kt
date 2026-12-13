@@ -6,7 +6,6 @@ import de.quadrixyt.qavlen.commands.CommandSource
 import org.bukkit.OfflinePlayer
 import org.bukkit.Server
 
-/** A player who has played on this server before, online or offline. Never triggers a blocking profile lookup. */
 class OfflinePlayerArgument(private val server: Server) : ArgumentType<OfflinePlayer> {
     override val valueType: Class<OfflinePlayer> get() = OfflinePlayer::class.java
 

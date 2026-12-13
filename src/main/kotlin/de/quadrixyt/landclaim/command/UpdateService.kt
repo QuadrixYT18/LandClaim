@@ -15,10 +15,6 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.util.logging.Logger
 
-/**
- * Periodic update check through Qavlen's [UpdateChecker]. Runs asynchronously, only reports and never downloads
- * or installs anything.
- */
 class UpdateService(
     private val version: String,
     private val minecraftVersion: String,
@@ -50,7 +46,6 @@ class UpdateService(
         task = scheduler.asyncTimer(java.time.Duration.ofSeconds(20), settings.interval) { run(checker, null) }
     }
 
-    /** Checks now and reports the result to [sender]. */
     fun check(sender: CommandSender) {
         val checker = checker ?: return messages.send(sender, "update.disabled")
         checker.invalidate()
@@ -82,7 +77,6 @@ class UpdateService(
         }
     }
 
-    /** Tells an administrator about an available update when they join. */
     fun onJoin(player: Player) {
         val result = latest as? UpdateResult.Available ?: return
         if (config().updateChecker.notifyAdmins && player.hasPermission("landclaim.admin.update")) notify(player, result)

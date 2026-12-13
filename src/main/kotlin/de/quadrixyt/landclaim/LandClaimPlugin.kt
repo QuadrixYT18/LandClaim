@@ -58,11 +58,6 @@ import org.bukkit.plugin.java.JavaPlugin
 import java.util.Locale
 import java.util.logging.Level
 
-/**
- * Composition root. Startup order: configuration, messages, database, schema, claims (loaded completely and
- * synchronously), then protection is enabled and listeners, commands and background services start. If anything
- * before protection fails, the server stays in lockdown instead of running with unprotected claims.
- */
 class LandClaimPlugin : JavaPlugin() {
     private var typedConfig: TypedConfig<LandClaimConfig>? = null
     private val fallbackConfig = LandClaimConfig()
@@ -78,7 +73,6 @@ class LandClaimPlugin : JavaPlugin() {
     private var updates: UpdateService? = null
     private var inactivity: InactivityService? = null
 
-    /** Blocking database calls are rejected on the server thread once startup is complete. */
     @Volatile
     private var guardBlocking = false
 
@@ -164,7 +158,6 @@ class LandClaimPlugin : JavaPlugin() {
         val updateService = UpdateService(pluginMeta.version, server.minecraftVersion, scheduler, messages, config, logger)
         updates = updateService
 
-        // Claims are loaded: from here on protection decisions are made from the index.
         engine.state = ProtectionState.READY
         register(
             PlayerProtectionListener(engine, config),
@@ -246,7 +239,6 @@ class LandClaimPlugin : JavaPlugin() {
         logger.info("LandClaim is ready")
     }
 
-    /** Separate method so PlaceholderAPI classes are only loaded when the plugin is installed. */
     private fun registerPlaceholders(landService: LandService, limits: ClaimLimitService) {
         try {
             if (LandClaimExpansion(this, landService, limits, engine, messages).register()) logger.info("Registered PlaceholderAPI placeholders")
@@ -259,10 +251,6 @@ class LandClaimPlugin : JavaPlugin() {
         listeners.forEach { server.pluginManager.registerEvents(it, this) }
     }
 
-    /**
-     * Keeps the plugin enabled with every protected action denied and joins refused for non-admins, so claims are never
-     * left unprotected because of a configuration or database problem.
-     */
     private fun enterLockdown(reason: String, error: Exception?) {
         logger.log(Level.SEVERE, "$reason. LandClaim is in LOCKDOWN: non-admins cannot join and protected actions are denied.", error)
         if (!config().admin.lockdownOnLoadFailure && typedConfig != null) {

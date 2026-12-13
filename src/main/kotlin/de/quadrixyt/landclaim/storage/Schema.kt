@@ -3,7 +3,6 @@ package de.quadrixyt.landclaim.storage
 import de.quadrixyt.qavlen.storage.Database
 import de.quadrixyt.qavlen.storage.Migrations
 
-/** Versioned MariaDB schema. Applied migrations must never be edited; add new versions instead. */
 object Schema {
     private const val TABLE_OPTIONS = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
 

@@ -5,10 +5,6 @@ import de.quadrixyt.landclaim.model.ChunkPos
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Chunk to land lookup by world UUID and chunk coordinates. Reads are lock-free and safe from any thread;
- * writes only happen on the land mutation thread after the database transaction succeeded.
- */
 class ClaimIndex {
     private val worlds = ConcurrentHashMap<UUID, ConcurrentHashMap<Long, UUID>>()
 

@@ -65,7 +65,6 @@ data class LandClaimConfig(
 
     fun worldRules(worldName: String): WorldRules = worlds.overrides[worldName] ?: worlds.default
 
-    /** Checks that cannot be expressed with annotations. */
     fun violations(): List<ConfigViolation> = buildList {
         if (database.type != DatabaseType.MARIADB && database.url == null) add(ConfigViolation("database.type", "only MARIADB is supported"))
         database.url?.let { if (!it.startsWith("jdbc:mariadb:") && !it.startsWith("jdbc:mysql:")) add(ConfigViolation("database.url", "must be a MariaDB JDBC URL")) }
@@ -135,10 +134,8 @@ data class WorldRules(
 )
 
 enum class MergeMemberPolicy {
-    /** Only the primary land's members are kept; members of the other lands are reported. */
     PRIMARY_ONLY,
 
-    /** Members of all merged lands are kept; on conflicts the primary land's role wins. */
     UNION,
 }
 

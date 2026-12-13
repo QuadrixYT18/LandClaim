@@ -10,7 +10,6 @@ import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
 
-/** Filter for audit queries. Coordinates are block coordinates and inclusive. */
 data class AuditQuery(
     val since: Instant? = null,
     val until: Instant? = null,

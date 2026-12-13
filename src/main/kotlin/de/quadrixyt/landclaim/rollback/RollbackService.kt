@@ -22,13 +22,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/**
- * Entry point for rollbacks: parses parameters, enforces scope permissions, shows previews, starts confirmed jobs,
- * plans undos, resumes interrupted jobs and applies the retention period.
- *
- * Parameters: `p:<player>` `t:<duration>` `r:<radius>` `land` `force`. Players without the admin rollback
- * permission can only roll back inside a land they own (the land they stand in).
- */
 class RollbackService(
     private val server: Server,
     private val planner: RollbackPlanner,
@@ -64,7 +57,6 @@ class RollbackService(
 
     fun isAdmin(sender: CommandSender): Boolean = sender.hasPermission(config().admin.rollbackPermission)
 
-    /** Parses [arguments] and sends a preview. Called on the sender's thread. */
     fun preview(sender: CommandSender, arguments: String) {
         val request = try {
             parse(sender, arguments)
@@ -107,7 +99,6 @@ class RollbackService(
         if (plan.truncated) messages.send(sender, "rollback.truncated", "max" to config().rollback.maxEntries)
     }
 
-    /** Starts the previewed plan of [sender]. */
     fun confirm(sender: CommandSender) {
         val plan = previews.remove(key(sender))
         if (plan == null || plan.createdAt.plus(config().rollback.previewTimeout).isBefore(Instant.now())) {
@@ -168,7 +159,6 @@ class RollbackService(
         messages.send(sender, if (previews.remove(key(sender)) != null) "rollback.discarded" else "rollback.no-preview")
     }
 
-    /** Previews the undo of job [jobId]. */
     fun undo(sender: CommandSender, jobId: Long) {
         scheduler.supplyAsync {
             val job = repository.job(jobId) ?: throw RollbackRejection("rollback.unknown-job", mapOf("job" to jobId))

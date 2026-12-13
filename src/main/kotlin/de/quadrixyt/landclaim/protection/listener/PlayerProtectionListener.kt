@@ -43,7 +43,6 @@ import org.bukkit.event.entity.PlayerLeashEntityEvent
 import org.bukkit.event.player.PlayerUnleashEntityEvent
 import org.bukkit.event.world.PortalCreateEvent
 
-/** Everything a player does directly with blocks and entities. */
 class PlayerProtectionListener(private val engine: ProtectionEngine, private val config: () -> LandClaimConfig) : Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onBreak(event: BlockBreakEvent) {
@@ -222,7 +221,6 @@ class PlayerProtectionListener(private val engine: ProtectionEngine, private val
         if (!allowed) event.isCancelled = true
     }
 
-    /** Fallback for every container that is opened by other means than a right click, e.g. plugins or entities. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onOpen(event: InventoryOpenEvent) {
         val player = event.player as? Player ?: return

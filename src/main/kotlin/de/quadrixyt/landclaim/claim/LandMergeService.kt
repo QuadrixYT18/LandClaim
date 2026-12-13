@@ -8,18 +8,14 @@ import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.permission.LandPermissionService
 import java.util.UUID
 
-/** Differences between the primary land and the lands merged into it. Shown to the owner before and after merging. */
 data class MergeReport(
     val primary: Land,
     val merged: List<Land>,
     val differingFlags: Set<LandFlag>,
     val differingSettings: Set<LandSetting>,
     val differingRoles: Set<LandRole>,
-    /** Members of merged lands that are not kept (policy PRIMARY_ONLY). */
     val droppedMembers: Map<UUID, LandRole>,
-    /** Members whose role differs; the primary land's role wins. */
     val roleConflicts: Set<UUID>,
-    /** Individual permissions of merged lands that are discarded. */
     val droppedMemberPermissions: Set<UUID>,
 ) {
     val hasDifferences: Boolean
@@ -39,11 +35,6 @@ data class MergeReport(
 
 data class MergePlan(val result: Land, val secondaries: List<Land>, val report: MergeReport)
 
-/**
- * Merges lands of one owner. The primary land is the oldest one (ties: lowest UUID); it keeps its id, name, anchor,
- * flags, settings and role permissions. Members are carried over according to [MergeMemberPolicy]; every
- * difference is reported so nothing is taken over or lost unnoticed.
- */
 class LandMergeService(private val permissions: LandPermissionService) {
     fun plan(lands: Collection<Land>, extraChunks: Set<Long>, policy: MergeMemberPolicy): MergePlan {
         require(lands.isNotEmpty()) { "Nothing to merge" }
@@ -83,7 +74,6 @@ class LandMergeService(private val permissions: LandPermissionService) {
         }
         dropped.keys.removeAll(members.keys)
 
-        // Bans are combined: a player banned from any merged part stays banned from the whole land.
         val bans = (primary.bans + secondaries.flatMap { it.bans }).filterTo(HashSet()) { it !in members }
         val result = primary.copy(
             bans = bans,

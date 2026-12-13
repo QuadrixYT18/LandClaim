@@ -22,25 +22,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Logger
 
 enum class ProtectionState {
-    /** Claims are not loaded yet. Everything that could change a claim is denied. */
     LOADING,
 
     READY,
 
-    /** Claims could not be loaded. Non-admins cannot join and world changes are denied. */
     LOCKDOWN,
 }
 
-/**
- * The single place that decides what is allowed. Every listener asks the engine; no listener has its own rules.
- *
- * - Player actions: [canPlayer] (land permissions, admin bypass).
- * - Mechanics crossing chunk borders: [canAffect] (source and target must be the same land, or the same owner if
- *   configured; unclaimed targets are never protected, claimed targets are protected from everything outside).
- * - Environment switches: [flag].
- *
- * All checks only read the in-memory index and never touch the database.
- */
 class ProtectionEngine(
     private val permissions: LandPermissionService,
     private val messages: Messages,
@@ -53,7 +41,6 @@ class ProtectionEngine(
     @Volatile
     private var lands: LandService? = null
 
-    /** Connects the loaded land state. Until then no land is known and nothing is [ready]. */
     fun attach(lands: LandService) {
         this.lands = lands
     }
@@ -69,15 +56,12 @@ class ProtectionEngine(
 
     fun landAt(world: World, blockX: Int, blockZ: Int): Land? = lands?.landAt(world.uid, blockX shr 4, blockZ shr 4)
 
-    // ---- Admin bypass -------------------------------------------------------------------------------------------
-
     fun isBypassing(player: Player): Boolean {
         val settings = config().admin
         if (!player.hasPermission(settings.bypassPermission)) return false
         return !settings.bypassRequiresToggle || player.uniqueId in bypassing
     }
 
-    /** Toggles bypass mode and returns the new state. */
     fun toggleBypass(player: Player): Boolean =
         if (bypassing.remove(player.uniqueId)) false else bypassing.add(player.uniqueId)
 
@@ -86,9 +70,6 @@ class ProtectionEngine(
         lastNotice.remove(player.uniqueId)
     }
 
-    // ---- Player actions ------------------------------------------------------------------------------------------
-
-    /** Whether [player] may perform [permission] at [location]. Unclaimed land is not protected. */
     fun canPlayer(player: Player, location: Location, permission: LandPermission): Boolean =
         canPlayer(player, landAt(location), permission)
 
@@ -101,7 +82,6 @@ class ProtectionEngine(
         return permissions.has(land, player.uniqueId, permission)
     }
 
-    /** Like [canPlayer] and tells the player why the action was denied (rate limited). */
     fun check(player: Player, location: Location, permission: LandPermission): Boolean = check(player, landAt(location), permission)
 
     fun check(player: Player, block: Block, permission: LandPermission): Boolean = check(player, landAt(block), permission)
@@ -126,7 +106,6 @@ class ProtectionEngine(
         if (config().debug.logDenials) logger.info("Denied $what for ${player.name} in ${land?.name ?: "wilderness"}")
     }
 
-    /** Whether [player] may be inside [land] (DENY_VISITOR_ENTRY). Members, admins and bypassing players always may. */
     fun mayEnter(player: Player, land: Land?): Boolean {
         if (land == null) return true
         val banned = player.uniqueId in land.bans
@@ -136,9 +115,6 @@ class ProtectionEngine(
         return isBypassing(player) || player.hasPermission(config().admin.managePermission)
     }
 
-    // ---- Flags ---------------------------------------------------------------------------------------------------
-
-    /** The flag value at [location]; wilderness uses the configured wilderness flags. Unsafe while not ready. */
     fun flag(location: Location, flag: LandFlag): Boolean = flag(landAt(location), flag)
 
     fun flag(block: Block, flag: LandFlag): Boolean = flag(landAt(block), flag)
@@ -148,13 +124,6 @@ class ProtectionEngine(
         return if (land == null) permissions.wildernessFlag(flag) else permissions.flag(land, flag)
     }
 
-    // ---- Cross-border mechanics ----------------------------------------------------------------------------------
-
-    /**
-     * Whether something originating at [source] may change [target]. Claimed targets accept changes only from the
-     * same land (or another land of the same owner if `claims.trust-same-owner`). Unclaimed targets accept everything
-     * unless `protection.protect-wilderness-from-claims` is set.
-     */
     fun canAffect(source: Location, target: Location): Boolean {
         if (source.world.uid != target.world.uid) return canAffect(landAt(source), landAt(target))
         val sx = source.blockX shr 4
@@ -177,9 +146,6 @@ class ProtectionEngine(
         return config().claims.trustSameOwner && source.owner == target.owner
     }
 
-    // ---- Actors --------------------------------------------------------------------------------------------------
-
-    /** The player responsible for [entity]: the player, a projectile's shooter, TNT's igniter, a pet's owner, ... */
     fun responsiblePlayer(entity: Entity?): Player? = when (entity) {
         null -> null
         is Player -> entity
@@ -191,7 +157,6 @@ class ProtectionEngine(
         else -> null
     }
 
-    /** Where a non-player cause comes from, e.g. the dispenser that shot a projectile. */
     fun origin(entity: Entity): Location = when (entity) {
         is Projectile -> (entity.shooter as? BlockProjectileSource)?.block?.location
             ?: (entity.shooter as? Entity)?.location
@@ -202,7 +167,6 @@ class ProtectionEngine(
     }
 
     companion object {
-        /** Flags that stay enabled while claims are not available. Destructive mechanics are switched off. */
         private val SAFE_WHILE_LOCKED = setOf(LandFlag.LIQUID_FLOW, LandFlag.HOPPERS, LandFlag.REDSTONE, LandFlag.MOB_SPAWNING)
     }
 }

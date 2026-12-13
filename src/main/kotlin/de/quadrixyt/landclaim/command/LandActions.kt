@@ -18,10 +18,6 @@ import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
-/**
- * Member, role, flag and setting changes shared by commands and menus. Every check runs again inside the mutation
- * with the current land, so a stale menu can never grant more than the player may do now.
- */
 class LandActions(
     private val claims: ClaimService,
     private val permissions: LandPermissionService,
@@ -60,7 +56,6 @@ class LandActions(
         }
     }
 
-    /** Sets ([allowed] true/false) or resets (null) an individual permission of a member. */
     fun setMemberPermission(player: Player, landId: UUID, target: UUID, permission: LandPermission, allowed: Boolean?): CompletableFuture<Land> {
         val admin = isAdmin(player)
         return claims.modify(actor(player), landId, AuditAction.PERMISSION, "$target $permission=${allowed ?: "default"}") { land ->
@@ -75,7 +70,6 @@ class LandActions(
         }
     }
 
-    /** Grants or revokes a permission for a role; [reset] restores the configured defaults of the role. */
     fun setRolePermission(player: Player, landId: UUID, role: LandRole, permission: LandPermission?, allowed: Boolean, reset: Boolean = false): CompletableFuture<Land> {
         val admin = isAdmin(player)
         return claims.modify(actor(player), landId, AuditAction.PERMISSION, "role $role ${if (reset) "reset" else "$permission=$allowed"}") { land ->
@@ -107,7 +101,6 @@ class LandActions(
         }
     }
 
-    /** Bans ([banned] true) or unbans a player. A banned member loses the membership. */
     fun setBan(player: Player, landId: UUID, target: UUID, banned: Boolean): CompletableFuture<Land> {
         val admin = isAdmin(player)
         return claims.modify(actor(player), landId, AuditAction.MEMBER, "$target ${if (banned) "banned" else "unbanned"}") { land ->
@@ -127,7 +120,6 @@ class LandActions(
         }
     }
 
-    /** Sets the land's home to [location], which must lie inside the land. */
     fun setHome(player: Player, landId: UUID, location: Location): CompletableFuture<Land> {
         val admin = isAdmin(player)
         val home = LandHome(location.x, location.y, location.z, location.yaw, location.pitch)

@@ -9,7 +9,6 @@ import java.util.concurrent.CompletionException
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/** Turns the outcome of an asynchronous land operation into messages. */
 class Replies(private val messages: Messages, private val logger: Logger) {
     fun <T> handle(audience: Audience, future: CompletableFuture<T>, onSuccess: (T) -> Unit) {
         future.whenComplete { value, error ->

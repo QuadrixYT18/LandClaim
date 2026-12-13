@@ -5,10 +5,6 @@ import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import org.bukkit.command.CommandSender
 
-/**
- * The translated `/claim help` page. Each entry can be clicked to put the command into the chat; entries the sender
- * cannot use are left out.
- */
 object HelpPage {
     private data class Entry(val usage: String, val key: String, val permission: String? = null, val admin: Boolean = false)
 

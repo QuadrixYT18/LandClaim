@@ -43,7 +43,6 @@ import org.bukkit.entity.Player
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Everything the claim commands need, created once by the plugin. */
 class ClaimContext(
     val lands: LandService,
     val claims: ClaimService,
@@ -67,9 +66,7 @@ class ClaimContext(
     val scheduler: PaperScheduler,
     val config: () -> LandClaimConfig,
     val updates: UpdateService,
-    /** Reloads configuration and messages; returns an error message or null. */
     val reload: () -> String?,
-    /** Sends the plugin status. */
     val status: (CommandSender) -> Unit,
 )
 
@@ -139,8 +136,6 @@ class ClaimCommand(private val context: ClaimContext) {
         HelpPage.send(sender, messages, context.rollback.isAdmin(sender))
     }
 
-    // ---- Bulk claims ---------------------------------------------------------------------------------------------
-
     @Subcommand("inspect")
     fun inspect(@Sender player: Player) {
         messages.send(player, if (context.inspector.toggle(player)) "inspect.enabled" else "inspect.disabled")
@@ -164,8 +159,6 @@ class ClaimCommand(private val context: ClaimContext) {
             if (summary.claimed > 0) showBorders(context, player)
         }
     }
-
-    // ---- Homes and visits ----------------------------------------------------------------------------------------
 
     @Subcommand("home")
     fun home(@Sender player: Player, @Optional land: LandName?) {
@@ -214,8 +207,6 @@ class ClaimCommand(private val context: ClaimContext) {
         }
     }
 
-    // ---- Bans ----------------------------------------------------------------------------------------------------
-
     @Subcommand("ban")
     fun ban(@Sender player: Player, target: OfflinePlayer) {
         val land = target(player)
@@ -253,7 +244,6 @@ class ClaimCommand(private val context: ClaimContext) {
         land.bans.forEach { messages.send(player, "bans.entry", "player" to Messages.name(it)) }
     }
 
-    /** Moves [target] out of [land] to the world spawn if it is inside. Runs on the target's thread. */
     private fun eject(target: Player, land: Land, key: String) {
         if (!target.isOnline || context.lands.landAt(ChunkKey.of(target.location))?.id != land.id) return
         SafeTeleport.teleport(target, target.world.spawnLocation)
@@ -468,8 +458,6 @@ class ClaimCommand(private val context: ClaimContext) {
         return "${short(before)} → ${short(after)}"
     }
 
-    // ---- Rollback ------------------------------------------------------------------------------------------------
-
     @Subcommand("rollback")
     @Permission("landclaim.rollback")
     fun rollback(@Sender sender: CommandSender) {
@@ -511,8 +499,6 @@ class ClaimCommand(private val context: ClaimContext) {
     fun rollbackJobs(@Sender sender: CommandSender) {
         context.rollback.jobs(sender)
     }
-
-    // ---- Administration ------------------------------------------------------------------------------------------
 
     @Subcommand("admin")
     @Permission("landclaim.admin")
@@ -627,11 +613,8 @@ class ClaimCommand(private val context: ClaimContext) {
         context.updates.check(sender)
     }
 
-    // ---- Helpers -------------------------------------------------------------------------------------------------
-
     private fun here(player: Player): Land = context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
 
-    /** The selected land (/claim select) if one is set, otherwise the land the player stands in. */
     private fun target(player: Player): Land =
         context.selections.selected(player) ?: context.lands.landAt(ChunkKey.of(player.location)) ?: throw CommandException("land.none-here")
 
@@ -642,7 +625,6 @@ class ClaimCommand(private val context: ClaimContext) {
     }
 }
 
-/** Briefly shows the particle borders after a claim change, unless the player already watches them. */
 internal fun showBorders(context: ClaimContext, player: Player) {
     val settings = context.config().visualization
     if (!settings.showAfterClaim || context.visualizer.isShowing(player)) return

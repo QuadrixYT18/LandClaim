@@ -24,10 +24,6 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/**
- * Collects audit records from game threads and writes them asynchronously in batches. Recording never blocks and
- * never touches the database; if the database is unavailable, records wait in a bounded queue and are retried.
- */
 class AuditService(
     private val repository: AuditRepository,
     private val database: Database,
@@ -50,7 +46,6 @@ class AuditService(
 
     val enabled: Boolean get() = config().audit.enabled
 
-    /** Whether changes at this position are logged with the configured scope. */
     fun inScope(location: Location): Boolean = inScope(location.world.uid, location.blockX, location.blockZ)
 
     fun inScope(world: UUID, x: Int, z: Int): Boolean =
@@ -67,7 +62,6 @@ class AuditService(
         }
     }
 
-    /** Logs a block change. [before] is captured before the change, [afterData] is the resulting block data. */
     fun block(actor: ActorInfo, action: AuditAction, before: BlockState, afterData: String) {
         val beforeData = before.blockData.asString
         if (beforeData == afterData || !inScope(before.location)) return
@@ -93,7 +87,6 @@ class AuditService(
     fun container(actor: Player, location: Location, item: ItemStack, delta: Int) =
         container(ActorInfo.of(actor), location, item, delta, null)
 
-    /** [restorability] overrides the default, e.g. NONE for automated hopper transfers. */
     fun container(actor: ActorInfo, location: Location, item: ItemStack, delta: Int, restorability: Restorability?) {
         if (delta == 0 || !inScope(location)) return
         val single = item.asOne()
@@ -156,8 +149,7 @@ class AuditService(
                 try {
                     repository.insert(batch)
                 } catch (exception: RuntimeException) {
-                    // Put the batch back in its original order and try again on the next run.
-                    batch.asReversed().forEach(queue::offerFirst)
+                                batch.asReversed().forEach(queue::offerFirst)
                     logger.log(Level.WARNING, "Could not write ${batch.size} audit entries; retrying later: ${exception.message}")
                     return
                 }
@@ -184,7 +176,6 @@ class AuditService(
     override fun close() {
         flushTask?.cancel()
         purgeTask?.cancel()
-        // Wait for a running flush, then write the rest synchronously.
         while (!flushing.compareAndSet(false, true)) Thread.onSpinWait()
         flushing.set(false)
         flush()
@@ -198,7 +189,6 @@ class AuditService(
     }
 }
 
-/** Who caused a change: a player, an entity type or the environment. */
 data class ActorInfo(val uuid: UUID?, val name: String) {
     companion object {
         fun of(player: Player) = ActorInfo(player.uniqueId, player.name)

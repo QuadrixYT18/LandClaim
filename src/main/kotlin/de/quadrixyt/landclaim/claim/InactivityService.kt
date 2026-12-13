@@ -13,13 +13,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/**
- * Releases lands whose owner (and, if configured, every member) has not been online for `inactivity.days`.
- *
- * Activity is stored in the database on join and quit, so it is correct across several servers. Players without any
- * record are never treated as inactive: the first check records them with the current time, which starts their clock.
- * Owners with the exempt permission keep their lands; for offline owners this needs LuckPerms.
- */
 class InactivityService(
     private val database: Database,
     private val lands: LandService,
@@ -46,7 +39,6 @@ class InactivityService(
         }
     }
 
-    /** Records that [player] is online now. Non-blocking. */
     fun seen(player: Player) {
         if (!config().inactivity.enabled) return
         database.updateAsync(
@@ -58,16 +50,13 @@ class InactivityService(
         }
     }
 
-    /** Lands that would be released now, oldest activity first. Runs the database work asynchronously. */
     fun candidates(): CompletableFuture<List<Candidate>> = scheduler.supplyAsync { findCandidates() }.thenCompose { found ->
-        // Exempt owners are filtered with the permission lookup, which may itself be asynchronous (LuckPerms).
         val checks = found.map { candidate ->
             exempt(candidate.land.owner).thenApply { exempt -> candidate.takeUnless { exempt } }
         }
         CompletableFuture.allOf(*checks.toTypedArray()).thenApply { checks.mapNotNull { it.join() }.sortedBy { it.lastSeen } }
     }
 
-    /** Releases every inactive land and returns how many were released. */
     fun clean(): CompletableFuture<Int> = candidates().thenCompose { candidates ->
         var chain = CompletableFuture.completedFuture(0)
         for (candidate in candidates) {
@@ -103,7 +92,7 @@ class InactivityService(
         val now = System.currentTimeMillis()
         val unknown = players.filter { it !in seen }
         if (unknown.isNotEmpty()) {
-            // Start the clock for players who were never recorded, e.g. right after installing this feature.
+            // unknown players start at "now" so nothing is deleted right after installing
             database.batch(
                 "INSERT IGNORE INTO lc_players (player, name, last_seen) VALUES (?, ?, ?)",
                 unknown.map { listOf(it.toString(), "", now) },

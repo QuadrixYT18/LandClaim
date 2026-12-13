@@ -16,16 +16,6 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Shows land borders around a player as animated particles, visible only to that player.
- *
- * Only the outline of each land is drawn (edges between a chunk and a chunk that does not belong to the same land),
- * so a land made of many chunks appears as one shape. Two rows of dashes run around the outline in opposite
- * directions, and dots rise at the corners. Colours: own lands green, lands you are a member of aqua, foreign lands
- * red, and the unclaimed chunk you stand in yellow (what `/claim` would take).
- *
- * Everything is read from the in-memory index; no chunk is loaded and nothing touches the database.
- */
 class ClaimVisualizer(
     private val lands: LandService,
     private val scheduler: PaperScheduler,
@@ -37,14 +27,12 @@ class ClaimVisualizer(
 
     fun isShowing(player: Player): Boolean = sessions.containsKey(player.uniqueId)
 
-    /** Toggles the view and returns whether it is now shown. */
     fun toggle(player: Player): Boolean {
         if (stop(player)) return false
         show(player, config().visualization.duration)
         return true
     }
 
-    /** Shows the borders for [duration], replacing a running view. */
     fun show(player: Player, duration: Duration) {
         stop(player)
         val period = config().visualization.periodTicks.toLong()
@@ -60,7 +48,6 @@ class ClaimVisualizer(
         sessions[player.uniqueId] = Session(task, until)
     }
 
-    /** Stops the view; returns whether one was running. */
     fun stop(player: Player): Boolean {
         val session = sessions.remove(player.uniqueId) ?: return false
         session.task.cancel()
@@ -81,8 +68,7 @@ class ClaimVisualizer(
         val radius = settings.radiusChunks
         val ground = Ground(world)
 
-        // Every land with a chunk near the player is drawn completely, so its outline is never cut off at the edge of
-        // the search radius. Very large lands are limited to a generous area around the player.
+        // draw whole lands so outlines aren't cut off at the radius
         val nearby = LinkedHashMap<UUID, Land>()
         for (cx in centerX - radius..centerX + radius) {
             for (cz in centerZ - radius..centerZ + radius) {
@@ -105,10 +91,6 @@ class ClaimVisualizer(
         }
     }
 
-    /**
-     * Draws the sides of chunk ([cx], [cz]) that lie on the outer border, i.e. where [differs] says the neighbour does
-     * not belong to the same land. Edges are walked clockwise, so the light runs around the whole land in one direction.
-     */
     private fun outline(player: Player, ground: Ground, color: Particle.DustOptions, cx: Int, cz: Int, frame: Int, differs: (Int, Int) -> Boolean) {
         val x0 = (cx shl 4).toDouble()
         val z0 = (cz shl 4).toDouble()
@@ -118,8 +100,7 @@ class ClaimVisualizer(
         val east = differs(1, 0)
         val south = differs(0, 1)
         val west = differs(-1, 0)
-        // The border lies slightly inside the claimed chunk, so it always shows which side belongs to the land, also
-        // around unclaimed holes inside a land. Ends are shortened at outer corners so the lines meet cleanly.
+        // inset so the line is always on the claimed side
         val i = INSET
         if (north) edge(player, ground, color, x0 + if (west) i else 0.0, z0 + i, x1 - if (east) i else 0.0, z0 + i, frame)
         if (east) edge(player, ground, color, x1 - i, z0 + if (north) i else 0.0, x1 - i, z1 - if (south) i else 0.0, frame)
@@ -131,7 +112,6 @@ class ClaimVisualizer(
         corner(player, ground, color, x0 + i, z1 - i, south && west, frame)
     }
 
-    /** A sparse dot grid on the ground of a claimed chunk, so claimed area and unclaimed holes are easy to tell apart. */
     private fun fill(player: Player, ground: Ground, color: Particle.DustOptions, cx: Int, cz: Int) {
         val fill = fillFor(color)
         for (dx in FILL_OFFSETS) {
@@ -144,10 +124,6 @@ class ClaimVisualizer(
         }
     }
 
-    /**
-     * Height of the terrain surface, so the particles lie on the chunks. Chunks that are not loaded are never loaded
-     * for this; nothing is drawn there (null).
-     */
     private class Ground(private val world: World) {
         private val cache = HashMap<Long, Double?>()
 
@@ -165,15 +141,10 @@ class ClaimVisualizer(
         }
     }
 
-    /** Long-distance particles: the client shows them far beyond the usual 32 blocks, e.g. when flying high. */
     private fun <T : Any> Player.particle(type: Particle, x: Double, y: Double, z: Double, data: T?) {
         spawnParticle(type, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, data, true)
     }
 
-    /**
-     * One edge: a solid line on the ground and, half a block above it, bright segments that fade from the land colour
-     * to white and run around the land.
-     */
     private fun edge(player: Player, ground: Ground, color: Particle.DustOptions, ax: Double, az: Double, bx: Double, bz: Double, frame: Int) {
         val glow = glowFor(color)
         val steps = 32
@@ -187,7 +158,6 @@ class ClaimVisualizer(
         }
     }
 
-    /** A pillar at outer corners of an outline, with a light running up it. */
     private fun corner(player: Player, ground: Ground, color: Particle.DustOptions, x: Double, z: Double, outer: Boolean, frame: Int) {
         if (!outer) return
         val base = ground.at(x, z) ?: return
@@ -228,7 +198,6 @@ class ClaimVisualizer(
         const val CORNER_STEPS = 10
         const val PILLAR_HEIGHT = 3.2
 
-        // Bright, saturated colours that stand out on grass, sand and stone.
         val OWN = Particle.DustOptions(Color.fromRGB(0x5C, 0xFF, 0x5C), 2.0f)
         val MEMBER = Particle.DustOptions(Color.fromRGB(0x4D, 0xD8, 0xFF), 2.0f)
         val FOREIGN = Particle.DustOptions(Color.fromRGB(0xFF, 0x3B, 0x3B), 2.0f)

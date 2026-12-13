@@ -11,14 +11,6 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 
-/**
- * PlaceholderAPI expansion `%landclaim_<placeholder>%`. Only loaded when PlaceholderAPI is installed. Everything is read
- * from memory, so placeholders are cheap and safe to resolve on scoreboard or tab-list threads.
- *
- * At the player's position: `land`, `land_owner`, `land_role`, `land_size`, `land_members`, `in_land`, `in_own_land`,
- * `can_build`, `flag_<flag>` (e.g. `flag_pvp`). Player totals: `lands_owned`, `lands_limit`, `chunks_used`,
- * `chunks_limit`, `chunks_free`, `bypass`.
- */
 class LandClaimExpansion(
     private val plugin: Plugin,
     private val lands: LandService,

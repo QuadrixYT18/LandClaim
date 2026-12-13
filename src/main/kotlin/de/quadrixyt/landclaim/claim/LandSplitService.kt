@@ -8,14 +8,6 @@ import java.util.UUID
 
 data class SplitPlan(val keeper: Land, val created: List<Land>)
 
-/**
- * Splits a land whose remaining chunks are no longer side-connected.
- *
- * The component containing the anchor chunk keeps the land id and every setting. If the anchor itself was removed,
- * the largest component keeps the id (ties: the component with the lowest chunk) and gets the chunk closest to the old
- * anchor as new anchor. Every other component becomes a new land with a new id, the name "<name>-<n>", a copy of
- * flags, settings and role permissions, and the members if INHERIT_MEMBERS_ON_SPLIT is enabled.
- */
 class LandSplitService(private val connectivity: LandConnectivityService) {
     fun components(remaining: Set<Long>): List<Set<Long>> = connectivity.components(remaining)
 
@@ -55,7 +47,6 @@ class LandSplitService(private val connectivity: LandConnectivityService) {
         return SplitPlan(keeper, created)
     }
 
-    /** Keeps [previous] when possible, otherwise the closest chunk to it (ties by coordinates). */
     fun anchorFor(chunks: Set<Long>, previous: Long): Long {
         if (previous in chunks) return previous
         val px = ChunkPos.x(previous).toLong()

@@ -13,10 +13,6 @@ import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Teleports to lands with a warmup (cancelled when the player moves) and a cooldown. The target is searched with
- * Qavlen's [SafeTeleport], which loads chunks asynchronously and never puts players into lava, the void or walls.
- */
 class Teleports(
     private val server: Server,
     private val scheduler: PaperScheduler,
@@ -26,13 +22,11 @@ class Teleports(
     private val lastTeleport = ConcurrentHashMap<UUID, Long>()
     private val pending = ConcurrentHashMap.newKeySet<UUID>()
 
-    /** The home of [land], or the surface above the middle of its anchor chunk if no valid home is set. */
     fun homeOf(land: Land): Location? {
         val world = server.getWorld(land.world) ?: return null
         land.validHome()?.let { return Location(world, it.x, it.y, it.z, it.yaw, it.pitch) }
         val x = (ChunkPos.x(land.anchor) shl 4) + 8.5
         val z = (ChunkPos.z(land.anchor) shl 4) + 8.5
-        // SafeTeleport searches from this height downwards first, which finds the surface.
         return Location(world, x, (world.maxHeight - 2).toDouble(), z)
     }
 

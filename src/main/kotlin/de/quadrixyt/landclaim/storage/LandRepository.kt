@@ -15,21 +15,15 @@ import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
 
-/** Thrown when the database does not match the state a change set expected; the transaction is rolled back. */
 class ConcurrentLandModificationException(message: String) : RuntimeException(message)
 
-/** Loads and writes lands. Every write runs inside the caller's transaction. */
 class LandRepository(private val database: Database, private val logger: Logger) {
-    /** Loads every land with all of its data. Blocking; only called on startup or from the mutation thread. */
     fun loadAll(): List<Land> = database.transaction { load(it, null) }
 
-    /** Loads the given lands; ids without a stored land are missing from the result. */
     fun load(ids: Collection<UUID>): List<Land> = if (ids.isEmpty()) emptyList() else database.transaction { load(it, ids) }
 
-    /** Highest change notice id, the starting point for multi-server synchronisation. */
     fun latestSyncId(): Long = database.queryFirst("SELECT COALESCE(MAX(id), 0) FROM lc_sync_log", { it.getLong(1) }) ?: 0
 
-    /** Change notices of other servers after [after]: notice id to land id. */
     fun syncNotices(after: Long, serverId: String): List<Pair<Long, UUID>> = database.query(
         "SELECT id, land_id FROM lc_sync_log WHERE id > ? AND server_id <> ? ORDER BY id LIMIT 5000",
         { it.getLong("id") to it.uuid("land_id") },
@@ -130,13 +124,6 @@ class LandRepository(private val database: Database, private val logger: Logger)
         )
     }
 
-    /**
-     * Writes [changes] in the given transaction. Throws when the stored state differs from the expected one, for
-     * example because another server changed a land in the meantime. Returns the new version of every upserted land.
-     *
-     * @param versions current versions of lands to delete
-     * @param serverId when set, change notices for other servers are written in the same transaction
-     */
     fun write(
         session: SqlSession,
         changes: LandChangeSet,
@@ -147,7 +134,6 @@ class LandRepository(private val database: Database, private val logger: Logger)
         val now = System.currentTimeMillis()
         val written = changes.upserts.associate { it.id to saveLand(session, it) }
         if (changes.chunkInserts.isNotEmpty()) {
-            // A duplicate primary key aborts the transaction: a chunk can never be assigned twice.
             session.batch(
                 "INSERT INTO lc_chunks (world, x, z, land_id, claimed_at) VALUES (?, ?, ?, ?, ?)",
                 changes.chunkInserts.map { (chunk, land) -> listOf(chunk.world.toString(), chunk.x, chunk.z, land.toString(), now) },
@@ -187,7 +173,6 @@ class LandRepository(private val database: Database, private val logger: Logger)
         if (removed != 1) throw ConcurrentLandModificationException("Chunk $chunk is not claimed by land $land")
     }
 
-    /** Inserts a new land (version 0) or updates a stored one if its version is unchanged. Returns the new version. */
     private fun saveLand(session: SqlSession, land: Land): Long {
         val id = land.id.toString()
         val version = if (land.version == 0L) {

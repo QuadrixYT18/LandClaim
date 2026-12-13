@@ -12,14 +12,11 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Logger
 
-/** An expected refusal with a translation key. Thrown inside mutations, the transaction is never started. */
 class LandRejection(val key: String, val placeholders: Map<String, Any?> = emptyMap()) : RuntimeException(key, null, false, false)
 
-/** Outcome of a claim operation. */
 sealed interface ClaimOutcome {
     data class Done(val key: String, val placeholders: Map<String, Any?>, val land: Land?, val report: MergeReport? = null) : ClaimOutcome
 
-    /** The operation needs an explicit confirmation; nothing was changed. */
     data class Confirm(val key: String, val placeholders: Map<String, Any?>, val report: MergeReport? = null) : ClaimOutcome
 }
 
@@ -30,10 +27,6 @@ data class Actor(val uuid: UUID?, val name: String) {
     }
 }
 
-/**
- * Claim, unclaim, merge, split and transfer logic. Every method validates against the current state on the
- * mutation thread and produces one atomic change set.
- */
 class ClaimService(
     private val lands: LandService,
     private val index: ClaimIndex,
@@ -116,10 +109,6 @@ class ClaimService(
             }
         }
 
-    /**
-     * Releases [chunk]. Removing a connecting chunk splits the land; a split that would exceed the owner's land limit
-     * is refused unless [force] is set. Splits and deletions of lands with members need [confirmed].
-     */
     fun unclaim(actor: Actor, chunk: ChunkKey, limits: Limits, force: Boolean, confirmed: Boolean): CompletableFuture<ClaimOutcome> =
         lands.mutate {
             val land = lands.landAt(chunk) ?: throw LandRejection("unclaim.not-claimed")
@@ -177,7 +166,6 @@ class ClaimService(
             )
         }
 
-    /** Deletes a whole land. */
     fun delete(actor: Actor, landId: UUID, force: Boolean): CompletableFuture<ClaimOutcome> = lands.mutate {
         val land = lands.land(landId) ?: throw LandRejection("land.not-found")
         if (!force && land.owner != actor.uuid) throw LandRejection("unclaim.not-owner")
@@ -191,7 +179,6 @@ class ClaimService(
         )
     }
 
-    /** Transfers a land. Lands of the new owner touching it are merged automatically. */
     fun transfer(actor: Actor, landId: UUID, newOwner: UUID, newOwnerName: String, targetLimits: Limits, force: Boolean): CompletableFuture<ClaimOutcome> =
         lands.mutate {
             val land = lands.land(landId) ?: throw LandRejection("land.not-found")
@@ -226,10 +213,6 @@ class ClaimService(
             }
         }
 
-    /**
-     * Changes metadata of a land (members, permissions, flags, settings, name). [change] runs on the mutation thread
-     * with the current land and throws [LandRejection] when the change is not allowed.
-     */
     fun modify(actor: Actor, landId: UUID, action: AuditAction, details: String, change: (Land) -> Land): CompletableFuture<Land> = lands.mutate {
         val land = lands.land(landId) ?: throw LandRejection("land.not-found")
         val updated = change(land)
@@ -243,11 +226,6 @@ class ClaimService(
         }
     }
 
-    /**
-     * Restores the invariant "one land = one side-connected component of one owner" after loading, for example after
-     * manual database edits: disconnected lands are split, touching lands of the same owner are merged, empty lands
-     * are removed. Returns the number of corrections.
-     */
     fun repair(): CompletableFuture<Int> = lands.mutate {
         val empty = lands.all().filter { it.chunks.isEmpty() }
         empty.forEach { logger.warning("Removing land ${it.id} '${it.name}' without chunks") }
@@ -286,7 +264,6 @@ class ClaimService(
         Mutation(mergeChanges(plan, emptyList(), Actor.SYSTEM, plan.result.anchorKey()), true)
     }.thenCompose { merged -> if (merged) repeatMerges(count + 1) else CompletableFuture.completedFuture(count) }
 
-    /** Lands of one owner whose chunks share a side; null when the invariant holds. */
     private fun touchingGroup(): List<Land>? {
         for (land in lands.all()) {
             val touching = connectivity.adjacentLands(land.world, land.chunks, land.owner, land.id)

@@ -42,16 +42,12 @@ import org.bukkit.event.weather.LightningStrikeEvent
 import org.bukkit.event.vehicle.VehicleDestroyEvent
 import org.bukkit.potion.PotionEffect
 
-/** Entity damage, PvP, explosions, mob griefing, projectiles, potions and spawning. */
 class EntityProtectionListener(private val engine: ProtectionEngine, private val config: () -> LandClaimConfig) : Listener {
-    // ---- Damage --------------------------------------------------------------------------------------------------
-
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onDamageByEntity(event: EntityDamageByEntityEvent) {
         if (!allowedDamage(event.entity, event.damager, notify = true)) event.isCancelled = true
     }
 
-    /** Explosions of beds, respawn anchors and other blocks hurting protected entities. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onDamage(event: EntityDamageEvent) {
         if (event is EntityDamageByEntityEvent) return
@@ -146,8 +142,6 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
 
     private fun harmful(effect: PotionEffect): Boolean = effect.type.effectCategory == org.bukkit.potion.PotionEffectType.Category.HARMFUL
 
-    // ---- Block changes by entities -------------------------------------------------------------------------------
-
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onEntityChangeBlock(event: EntityChangeBlockEvent) {
         if (!entityMayChange(event.entity, event.block)) event.isCancelled = true
@@ -173,7 +167,6 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
 
     private fun exempt(entity: Entity): Boolean = config().protection.mobGriefingExempt.any { it.equals(entity.type.name, ignoreCase = true) }
 
-    /** Non-player entities triggering blocks physically: projectiles on buttons, mobs trampling farmland. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onEntityInteract(event: EntityInteractEvent) {
         val entity = event.entity
@@ -201,22 +194,18 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
         }
     }
 
-    /** Raids started by a player with Bad Omen inside a land need building rights there. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onRaid(event: RaidTriggerEvent) {
         val land = engine.landAt(event.raid.location) ?: return
         if (!engine.check(event.player, land, LandPermission.BUILD)) event.isCancelled = true
     }
 
-    /** Lightning summoned with a Channeling trident (fire, transformations, damage) needs ENTITIES rights. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onLightning(event: LightningStrikeEvent) {
         if (event.cause != LightningStrikeEvent.Cause.TRIDENT) return
         val player = event.lightning.causingPlayer ?: return
         if (!engine.check(player, event.lightning.location, LandPermission.ENTITIES)) event.isCancelled = true
     }
-
-    // ---- Explosions ----------------------------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onEntityExplode(event: EntityExplodeEvent) {
@@ -225,7 +214,6 @@ class EntityProtectionListener(private val engine: ProtectionEngine, private val
         val sourceLand = engine.landAt(origin)
         val player = engine.responsiblePlayer(entity)
         if (entity is AbstractWindCharge) {
-            // Wind charges toggle doors, buttons and levers instead of destroying blocks.
             event.blockList().removeIf { block ->
                 val permission = BlockCategories.interaction(block) ?: LandPermission.BUILD
                 if (player != null) {

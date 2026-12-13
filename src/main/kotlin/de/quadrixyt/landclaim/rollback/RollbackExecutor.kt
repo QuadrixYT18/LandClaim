@@ -32,17 +32,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/**
- * Executes persisted rollback jobs in bounded batches. Rows are read from the database asynchronously, grouped by
- * chunk, the chunk is loaded asynchronously and the changes are applied on the chunk's region thread. Results are
- * stored after every batch, so a job interrupted by a restart continues where it stopped.
- *
- * Safety rules:
- * - A block is only written when it still has exactly the state the newest rolled back entry left behind.
- * - Containers holding items are never replaced, so their contents are neither deleted nor duplicated.
- * - Items taken from a container are only put back if they can be confiscated from the online actor; otherwise
- *   the row is skipped. Items are never created out of nothing.
- */
 class RollbackExecutor(
     private val server: Server,
     private val repository: RollbackRepository,
@@ -57,7 +46,6 @@ class RollbackExecutor(
 
     fun cancel(jobId: Long): Boolean = if (running.containsKey(jobId)) cancelled.add(jobId) else false
 
-    /** Starts processing [job] in the background. [done] is called with the final job state. */
     fun start(job: RollbackJob, done: (RollbackJob) -> Unit) {
         if (running.putIfAbsent(job.id, true) != null) return
         scheduler.async { next(job, done) }
@@ -107,7 +95,6 @@ class RollbackExecutor(
         done(repository.job(job.id) ?: job)
     }
 
-    /** Batches of at most [size] rows that never split the rows of one block position. */
     private fun splitByPosition(rows: List<RollbackRow>, size: Int): List<List<RollbackRow>> {
         val batches = ArrayList<List<RollbackRow>>()
         var current = ArrayList<RollbackRow>()
@@ -146,11 +133,10 @@ class RollbackExecutor(
         return result
     }
 
-    /** Runs on the region thread owning the chunk. */
     private fun apply(world: World, chunk: Chunk, rows: List<RollbackRow>): List<RollbackRow> {
         val results = ArrayList<RollbackRow>(rows.size)
         rows.filter { it.isBlock }.groupBy { Triple(it.x, it.y, it.z) }.values.forEach { group -> results += applyBlock(world, group.sortedBy { it.auditId }) }
-        // Entities placed after blocks were restored, so hanging entities find their supporting block again.
+        // after blocks, so item frames etc. have something to hang on
         rows.filter { it.isEntity }.sortedBy { it.auditId }.forEach { results += applyEntity(world, chunk, it) }
         rows.filter { it.isContainer }.forEach { results += applyContainer(world, it) }
         return results
@@ -182,10 +168,6 @@ class RollbackExecutor(
         }
     }
 
-    /**
-     * Restored entities come back without inventories and equipment: those items dropped when the entity was killed
-     * or broken, so restoring them would duplicate items. Living entities get full health.
-     */
     private fun strip(entity: Entity) {
         entity.fireTicks = 0
         if (entity is LivingEntity) {
@@ -231,6 +213,7 @@ class RollbackExecutor(
         return group.map { it.copy(state = EntryState.APPLIED, previous = current, previousTile = previousTile, reason = null) }
     }
 
+    // never create items: taken items only come back if the player still has them
     private fun applyContainer(world: World, row: RollbackRow): RollbackRow {
         val block: Block = world.getBlockAt(row.x, row.y, row.z)
         val inventory: Inventory = (block.getState(false) as? Container)?.inventory ?: return row.result(EntryState.SKIPPED, "NO_CONTAINER")
@@ -267,7 +250,6 @@ class RollbackExecutor(
         }
     }
 
-    /** Removes up to [amount] items similar to [item] and returns how many were removed. */
     private fun remove(inventory: Inventory, item: ItemStack, amount: Int): Int {
         var remaining = amount
         val contents = inventory.contents
@@ -282,7 +264,6 @@ class RollbackExecutor(
         return amount - remaining
     }
 
-    /** Adds [amount] items and returns how many did not fit. */
     private fun add(inventory: Inventory, item: ItemStack, amount: Int): Int {
         var remaining = amount
         var leftover = 0

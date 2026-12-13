@@ -16,20 +16,12 @@ import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
 
-/** Result of a mutation: the change set to persist and the value returned to the caller. */
 class Mutation<T>(val changes: LandChangeSet, val value: T) {
     companion object {
-        /** A mutation that changes nothing, for example a rejected request. */
         fun <T> none(value: T): Mutation<T> = Mutation(LandChangeSet(), value)
     }
 }
 
-/**
- * Owns the in-memory land state. All changes run one after another on a dedicated mutation thread: the operation
- * reads the current state, the resulting change set is committed in one database transaction, and only after a
- * successful commit is memory updated. A failed transaction leaves memory untouched, so protection keeps using the
- * last consistent state.
- */
 class LandService(
     private val index: ClaimIndex,
     private val repository: LandRepository,
@@ -39,7 +31,6 @@ class LandService(
     private val debug: () -> Boolean,
     private val sync: () -> SyncSettings,
 ) : AutoCloseable {
-    /** Last change notice of other servers that was applied. */
     @Volatile
     private var syncedUntil = 0L
     private var lastSyncPurge = 0L
@@ -70,9 +61,8 @@ class LandService(
 
     fun landCount(owner: UUID): Int = lands.values.count { it.owner == owner }
 
-    /** Loads every land synchronously. Called once on startup before protection is enabled. */
     fun load(): Int {
-        // Taken before loading: notices written meanwhile are applied again, which is harmless.
+        // read before loading; notices written in between are just applied twice
         syncedUntil = repository.latestSyncId()
         val loaded = repository.loadAll()
         lands.clear()
@@ -89,10 +79,7 @@ class LandService(
         return loaded.size
     }
 
-    /**
-     * Runs [operation] on the mutation thread. The operation must only read state and return the change set; it must
-     * not touch the world or players. The returned future completes on the mutation thread.
-     */
+    // all writes go through one thread: DB transaction first, memory only after commit
     fun <T> mutate(operation: () -> Mutation<T>): CompletableFuture<T> = CompletableFuture.supplyAsync({
         val mutation = operation()
         if (!mutation.changes.isEmpty) commit(mutation.changes)
@@ -116,7 +103,6 @@ class LandService(
         }
     }
 
-    /** Applies a committed change set. New and changed lands become visible before chunks point to them. */
     private fun apply(changes: LandChangeSet) {
         changes.upserts.forEach { lands[it.id] = it }
         changes.chunkInserts.forEach { (chunk, land) -> index.put(chunk, land) }
@@ -125,10 +111,6 @@ class LandService(
         changes.deletes.forEach { lands.remove(it) }
     }
 
-    /**
-     * Applies changes other servers made to the shared database. Runs on the mutation thread, so it never interleaves
-     * with a local change. Every changed land is reloaded completely from the database.
-     */
     fun pollSync(): CompletableFuture<Int> = CompletableFuture.supplyAsync({
         val settings = sync()
         val notices = repository.syncNotices(syncedUntil, settings.serverId)
@@ -146,7 +128,6 @@ class LandService(
         ids.size
     }, executor)
 
-    /** Replaces [ids] by their stored state; ids missing from [stored] were deleted elsewhere. */
     private fun replace(ids: Set<UUID>, stored: Map<UUID, Land>) {
         for (id in ids) {
             val old = lands[id] ?: continue
