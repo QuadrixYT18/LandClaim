@@ -600,13 +600,16 @@ class LandMenus(
 
     private fun ask(player: Player, promptKey: String, complete: (String) -> Unit) {
         closeMenu(player)
-        menus.requestText(player, messages.render(player, promptKey), { text ->
-            val value = text.trim()
-            if (value.isEmpty() || value.equals("cancel", true) || value.equals("abbrechen", true)) {
-                messages.send(player, "gui.input.cancelled")
-            } else {
-                complete(value)
-            }
+        // closing the menu cancels pending chat input, so ask only once it is really closed
+        scheduler.entityLater(player, 2, {
+            menus.requestText(player, messages.render(player, promptKey), { text ->
+                val value = text.trim()
+                if (value.isEmpty() || value.equals("cancel", true) || value.equals("abbrechen", true)) {
+                    messages.send(player, "gui.input.cancelled")
+                } else {
+                    complete(value)
+                }
+            })
         })
     }
 

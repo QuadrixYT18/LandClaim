@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "de.quadrixyt"
-version = "1.0.2"
+version = "1.0.3"
 
 val qavlenVersion = "v0.5.7"
 val kotlinVersion = "2.4.21"
