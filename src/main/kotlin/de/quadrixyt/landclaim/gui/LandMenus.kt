@@ -13,9 +13,10 @@ import de.quadrixyt.landclaim.model.LandRole
 import de.quadrixyt.landclaim.model.LandSetting
 import de.quadrixyt.landclaim.permission.LandPermissionService
 import de.quadrixyt.qavlen.paper.ItemBuilder
-import de.quadrixyt.qavlen.paper.Menu
-import de.quadrixyt.qavlen.paper.MenuClick
-import de.quadrixyt.qavlen.paper.PaginatedMenu
+import de.quadrixyt.qavlen.menu.MenuButton
+import de.quadrixyt.qavlen.menu.MenuClickContext
+import de.quadrixyt.qavlen.menu.menu
+import de.quadrixyt.qavlen.menu.paper.PaperMenus
 import de.quadrixyt.qavlen.paper.PaperScheduler
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
@@ -28,6 +29,8 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
+private typealias Click = MenuClickContext<Player, ItemStack>
+
 class LandMenus(
     private val server: Server,
     private val lands: LandService,
@@ -36,6 +39,7 @@ class LandMenus(
     private val messages: Messages,
     private val replies: Replies,
     private val scheduler: PaperScheduler,
+    private val menus: PaperMenus,
     private val config: () -> LandClaimConfig,
 ) {
     private val dates = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault())
@@ -43,7 +47,7 @@ class LandMenus(
     fun openMain(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return messages.send(player, "land.not-found")
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.main.title", "land" to land.name), 3)
+        val menu = Sheet(messages.render(locale, "gui.main.title", "land" to land.name), 3)
         menu.set(4, icon(locale, Material.FILLED_MAP, "gui.main.info", "gui.main.info-lore", *info(land, player)))
         menu.set(10, icon(locale, Material.PLAYER_HEAD, "gui.main.members", "gui.main.members-lore", "count" to land.members.size)) {
             openMembers(it.player, landId)
@@ -66,25 +70,18 @@ class LandMenus(
         "anchor" to ChunkPos.format(land.anchor),
     )
 
-    fun openMembers(player: Player, landId: UUID) {
+    fun openMembers(player: Player, landId: UUID, page: Int = 0) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
         val members = land.members.entries.sortedWith(compareByDescending<Map.Entry<UUID, LandRole>> { it.value.rank }.thenBy { Messages.name(it.key) })
-        val menu = PaginatedMenu(
-            messages.render(locale, "gui.members.title", "land" to land.name),
-            6,
-            (0 until 45).toList(),
-            members,
-            { (uuid, role) ->
-                ItemBuilder.of(Material.PLAYER_HEAD)
-                    .profile(server.createProfile(uuid, server.getOfflinePlayer(uuid).name))
-                    .name(messages.render(locale, "gui.members.entry", "player" to Messages.name(uuid)))
-                    .lore(messages.lines(locale, "gui.members.entry-lore", "role" to roleName(locale, role)))
-                    .build()
-            },
-            { click, entry -> openMember(click.player, landId, entry.key) },
-        )
-        menu.navigation(45, icon(locale, Material.ARROW, "gui.previous", null), 53, icon(locale, Material.ARROW, "gui.next", null))
+        val menu = paged(locale, messages.render(locale, "gui.members.title", "land" to land.name), members, page) { (uuid, role) ->
+            ItemBuilder.of(Material.PLAYER_HEAD)
+                .profile(server.createProfile(uuid, server.getOfflinePlayer(uuid).name))
+                .name(messages.render(locale, "gui.members.entry", "player" to Messages.name(uuid)))
+                .lore(messages.lines(locale, "gui.members.entry-lore", "role" to roleName(locale, role)))
+                .build() to { click: Click -> openMember(click.player, landId, uuid) }
+        }
+        menu.navigate { openMembers(player, landId, it) }
         menu.set(47, icon(locale, Material.WRITABLE_BOOK, "gui.members.add", "gui.members.add-lore"))
         menu.set(49, icon(locale, Material.OAK_DOOR, "gui.back", null)) { openMain(it.player, landId) }
         menu.open(player)
@@ -94,7 +91,7 @@ class LandMenus(
         val land = lands.land(landId) ?: return
         val role = land.members[member] ?: return openMembers(player, landId)
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.member.title", "player" to Messages.name(member)), 6)
+        val menu = Sheet(messages.render(locale, "gui.member.title", "player" to Messages.name(member)), 6)
         menu.set(
             4,
             ItemBuilder.of(Material.PLAYER_HEAD).profile(server.createProfile(member, server.getOfflinePlayer(member).name))
@@ -133,9 +130,9 @@ class LandMenus(
                 )
                 .build()
             menu.set(slots[index], item) { click ->
-                val value = when {
-                    click.type.isShiftClick -> null
-                    click.type.isRightClick -> false
+                val value = when (click.button) {
+                    MenuButton.SHIFT_LEFT, MenuButton.SHIFT_RIGHT -> null
+                    MenuButton.RIGHT -> false
                     else -> true
                 }
                 run(click, actions.setMemberPermission(click.player, landId, member, permission, value)) { openMember(click.player, landId, member) }
@@ -149,7 +146,7 @@ class LandMenus(
     fun openRoles(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.roles.title", "land" to land.name), 3)
+        val menu = Sheet(messages.render(locale, "gui.roles.title", "land" to land.name), 3)
         val materials = mapOf(LandRole.MANAGER to Material.GOLDEN_HELMET, LandRole.MEMBER to Material.IRON_HELMET, LandRole.VISITOR to Material.LEATHER_HELMET)
         LandRole.CONFIGURABLE.forEachIndexed { index, role ->
             val item = ItemBuilder.of(materials.getValue(role))
@@ -173,7 +170,7 @@ class LandMenus(
     fun openRole(player: Player, landId: UUID, role: LandRole) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.role.title", "role" to roleName(locale, role)), 4)
+        val menu = Sheet(messages.render(locale, "gui.role.title", "role" to roleName(locale, role)), 4)
         val granted = permissions.rolePermissions(land, role)
         val slots = listOf(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25)
         LandPermission.entries.filter { role != LandRole.VISITOR || !it.management }.forEachIndexed { index, permission ->
@@ -197,7 +194,7 @@ class LandMenus(
     fun openFlags(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.flags.title", "land" to land.name), 3)
+        val menu = Sheet(messages.render(locale, "gui.flags.title", "land" to land.name), 3)
         LandFlag.entries.forEachIndexed { index, flag ->
             val value = permissions.flag(land, flag)
             val editable = config().flagEditable(flag) || actions.isAdmin(player)
@@ -224,7 +221,7 @@ class LandMenus(
     fun openSettings(player: Player, landId: UUID) {
         val land = lands.land(landId) ?: return
         val locale = messages.locale(player)
-        val menu = Menu(messages.render(locale, "gui.settings.title", "land" to land.name), 3)
+        val menu = Sheet(messages.render(locale, "gui.settings.title", "land" to land.name), 3)
         LandSetting.entries.forEachIndexed { index, setting ->
             val value = land.setting(setting)
             val item = ItemBuilder.of(if (value) Material.LIME_DYE else Material.GRAY_DYE)
@@ -246,28 +243,68 @@ class LandMenus(
         menu.open(player)
     }
 
-    fun openList(player: Player) {
+    fun openList(player: Player, page: Int = 0) {
         val locale = messages.locale(player)
         val entries = lands.landsOf(player.uniqueId) + lands.landsWithMember(player.uniqueId)
-        val menu = PaginatedMenu(
-            messages.render(locale, "gui.list.title"),
-            6,
-            (0 until 45).toList(),
-            entries,
-            { land ->
-                ItemBuilder.of(if (land.owner == player.uniqueId) Material.GRASS_BLOCK else Material.OAK_SAPLING)
-                    .name(messages.render(locale, "gui.list.entry", "land" to land.name))
-                    .lore(messages.lines(locale, "gui.list.entry-lore", *info(land, player)))
-                    .build()
-            },
-            { click, land -> openMain(click.player, land.id) },
-        )
-        menu.navigation(45, icon(locale, Material.ARROW, "gui.previous", null), 53, icon(locale, Material.ARROW, "gui.next", null))
+        val menu = paged(locale, messages.render(locale, "gui.list.title"), entries, page) { land ->
+            ItemBuilder.of(if (land.owner == player.uniqueId) Material.GRASS_BLOCK else Material.OAK_SAPLING)
+                .name(messages.render(locale, "gui.list.entry", "land" to land.name))
+                .lore(messages.lines(locale, "gui.list.entry-lore", *info(land, player)))
+                .build() to { click: Click -> openMain(click.player, land.id) }
+        }
+        menu.navigate { openList(player, it) }
         menu.set(49, icon(locale, Material.BARRIER, "gui.close", null)) { it.player.closeInventory() }
         menu.open(player)
     }
 
-    private fun <T> run(click: MenuClick, future: CompletableFuture<T>, reopen: () -> Unit) {
+    private inner class Sheet(private val title: Component, private val rows: Int) {
+        private val slots = LinkedHashMap<Int, Pair<ItemStack, ((Click) -> Unit)?>>()
+        private var fill: ItemStack? = null
+        var navigation: (() -> Unit)? = null
+
+        fun set(slot: Int, item: ItemStack, handler: ((Click) -> Unit)? = null) {
+            slots[slot] = item to handler
+        }
+
+        fun fillEmpty(item: ItemStack) {
+            fill = item
+        }
+
+        fun navigate(open: (Int) -> Unit) {
+            pageOpener = open
+            navigation?.invoke()
+        }
+
+        var pageOpener: ((Int) -> Unit)? = null
+
+        fun open(player: Player) {
+            val spec = menu<Player, ItemStack>("landclaim", title, rows) {
+                for ((slot, entry) in slots) item(slot, entry.first) { click -> entry.second?.invoke(click) }
+                fill?.let { filler -> (0 until rows * 9).filter { it !in slots }.forEach { item(it, filler) } }
+            }
+            menus.open(player, spec)
+        }
+    }
+
+    private fun <T> paged(locale: Locale, title: Component, entries: List<T>, page: Int, render: (T) -> Pair<ItemStack, (Click) -> Unit>): Sheet {
+        val pages = maxOf(1, (entries.size + 44) / 45)
+        val current = page.coerceIn(0, pages - 1)
+        val sheet = Sheet(title, 6)
+        entries.drop(current * 45).take(45).forEachIndexed { index, entry ->
+            val (icon, action) = render(entry)
+            sheet.set(index, icon, action)
+        }
+        sheet.navigation = {
+            val open = sheet.pageOpener
+            if (open != null) {
+                if (current > 0) sheet.set(45, icon(locale, Material.ARROW, "gui.previous", null)) { open(current - 1) }
+                if (current < pages - 1) sheet.set(53, icon(locale, Material.ARROW, "gui.next", null)) { open(current + 1) }
+            }
+        }
+        return sheet
+    }
+
+    private fun <T> run(click: Click, future: CompletableFuture<T>, reopen: () -> Unit) {
         val player = click.player
         replies.handle(player, future) { scheduler.entity(player, { if (player.isOnline) reopen() }) }
     }

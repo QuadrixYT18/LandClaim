@@ -46,7 +46,7 @@ import de.quadrixyt.qavlen.adventure.AdventureMessages
 import de.quadrixyt.qavlen.commands.CommandDispatcher
 import de.quadrixyt.qavlen.config.ConfigException
 import de.quadrixyt.qavlen.language.Translations
-import de.quadrixyt.qavlen.paper.Menus
+import de.quadrixyt.qavlen.menu.paper.PaperMenus
 import de.quadrixyt.qavlen.paper.PaperCommands
 import de.quadrixyt.qavlen.paper.PaperScheduler
 import de.quadrixyt.qavlen.serialization.Configs
@@ -72,6 +72,7 @@ class LandClaimPlugin : JavaPlugin() {
     private var rollback: RollbackService? = null
     private var updates: UpdateService? = null
     private var inactivity: InactivityService? = null
+    private var guiMenus: PaperMenus? = null
 
     @Volatile
     private var guardBlocking = false
@@ -178,8 +179,9 @@ class LandClaimPlugin : JavaPlugin() {
         register(bulk)
         val inspector = de.quadrixyt.landclaim.command.Inspector(landService, permissions, auditService, messages, replies, config)
         register(inspector)
-        Menus.install(this)
-        val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, config)
+        val paperMenus = PaperMenus(this)
+        guiMenus = paperMenus
+        val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, config)
         val context = ClaimContext(
             lands = landService,
             claims = claims,
@@ -301,6 +303,7 @@ class LandClaimPlugin : JavaPlugin() {
         rollback?.stop()
         updates?.close()
         inactivity?.close()
+        guiMenus?.close()
         lands?.close()
         audit?.close()
         database?.close()

@@ -7,7 +7,7 @@ plugins {
 group = "de.quadrixyt"
 version = "1.0.0"
 
-val qavlenVersion = "v0.5.4"
+val qavlenVersion = "v0.5.7"
 val kotlinVersion = "2.4.21"
 val mariadbVersion = "3.5.11"
 
@@ -21,6 +21,7 @@ dependencies {
     compileOnly("me.clip:placeholderapi:2.12.3")
 
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-paper:$qavlenVersion")
+    implementation("com.github.QuadrixYT18.Qavlen:qavlen-menu-paper:$qavlenVersion")
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-storage:$qavlenVersion")
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-serialization:$qavlenVersion")
     implementation("com.github.QuadrixYT18.Qavlen:qavlen-updater:$qavlenVersion")
