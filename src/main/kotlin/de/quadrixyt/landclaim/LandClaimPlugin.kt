@@ -14,6 +14,7 @@ import de.quadrixyt.landclaim.command.BulkClaims
 import de.quadrixyt.landclaim.command.ClaimCommand
 import de.quadrixyt.landclaim.command.ClaimRules
 import de.quadrixyt.landclaim.command.LandNameArgument
+import de.quadrixyt.landclaim.command.VisitTargetArgument
 import de.quadrixyt.landclaim.command.Teleports
 import de.quadrixyt.landclaim.command.ClaimContext
 import de.quadrixyt.landclaim.command.Confirmations
@@ -200,7 +201,9 @@ class LandClaimPlugin : JavaPlugin() {
         register(inspector)
         val paperMenus = PaperMenus(this)
         guiMenus = paperMenus
-        val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, config)
+        val teleports = Teleports(server, scheduler, messages, config)
+        val visualizer = ClaimVisualizer(landService, scheduler, config)
+        val menus = LandMenus(server, landService, actions, permissions, messages, replies, scheduler, paperMenus, teleports, visualizer, config)
         val context = ClaimContext(
             lands = landService,
             claims = claims,
@@ -209,10 +212,10 @@ class LandClaimPlugin : JavaPlugin() {
             actions = actions,
             engine = engine,
             menus = menus,
-            visualizer = ClaimVisualizer(landService, scheduler, config),
+            visualizer = visualizer,
             rules = rules,
             bulk = bulk,
-            teleports = Teleports(server, scheduler, messages, config),
+            teleports = teleports,
             inspector = inspector,
             selections = de.quadrixyt.landclaim.command.Selections(landService),
             inactivity = inactivityService,
@@ -230,6 +233,7 @@ class LandClaimPlugin : JavaPlugin() {
         val dispatcher = CommandDispatcher(translations)
         dispatcher.argumentTypes.register(OfflinePlayerArgument(server))
         dispatcher.argumentTypes.register(LandNameArgument(landService))
+        dispatcher.argumentTypes.register(VisitTargetArgument(server, landService))
         val commands = PaperCommands(this, dispatcher, messages.adventure)
         commands.register(ClaimCommand(context))
         commands.register(UnclaimCommand(context))

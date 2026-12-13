@@ -132,8 +132,8 @@ class ClaimCommand(private val context: ClaimContext) {
     }
 
     @Subcommand("help")
-    fun help(@Sender sender: CommandSender) {
-        HelpPage.send(sender, messages, context.rollback.isAdmin(sender))
+    fun help(@Sender sender: CommandSender, @Optional topic: HelpTopic?) {
+        HelpPage.send(sender, messages, topic)
     }
 
     @Subcommand("inspect")
@@ -183,7 +183,8 @@ class ClaimCommand(private val context: ClaimContext) {
     }
 
     @Subcommand("visit")
-    fun visit(@Sender player: Player, target: OfflinePlayer, @Optional land: LandName?) {
+    fun visit(@Sender player: Player, @Optional visit: VisitTarget?, @Optional land: LandName?) {
+        val target = visit?.player ?: return context.menus.openVisits(player)
         val admin = context.actions.isAdmin(player)
         val open = context.lands.landsOf(target.uniqueId).filter {
             (admin || it.setting(LandSetting.PUBLIC_VISITS) || it.role(player.uniqueId) != LandRole.VISITOR) &&
