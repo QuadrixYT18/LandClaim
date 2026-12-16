@@ -59,12 +59,6 @@ class UpdateService(
         task = scheduler.asyncTimer(Duration.ofSeconds(20), settings.interval) { run(null) }
     }
 
-    fun check(sender: CommandSender) {
-        val checker = checker ?: return messages.send(sender, "update.disabled")
-        checker.invalidate()
-        run(sender)
-    }
-
     private fun run(sender: CommandSender?) {
         val updates = workflow
         val check = updates?.check() ?: checker?.checkAsync() ?: return

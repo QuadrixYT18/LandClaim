@@ -18,7 +18,7 @@ lands merges them, releasing a chunk in the middle splits a land again. Everythi
 - **Particle borders** – `/claim map` draws the outer border of connected chunks, visible from high above.
 - **Audit log and rollback** – every change inside a land is logged; roll back by player, time or radius with preview,
   confirmation and undo.
-- **Visiting** – `/claim visit <player>` for public lands, including offline owners; bans and kicks keep unwanted visitors out.
+- **Visiting** – `/claim visit <player>` for public lands, including offline owners; bans keep unwanted visitors out.
 - **Inactivity cleanup** – lands of players who have not been online for 30 days (configurable) are released.
 - **Multiple servers** – several servers can share one MariaDB database and stay in sync.
 - **Translations** – German and English, editable in `plugins/LandClaim/lang`.
@@ -88,7 +88,7 @@ players with `landclaim.admin.lockdown` can join, so nothing is built on unprote
 | `roles` | Default permissions of manager, member and visitor |
 | `protection` | Detailed protection rules |
 | `teleport` | Warmup and cooldown of `/claim home` and `/claim visit` |
-| `bulk-claims` | Maximum radius of `/claim radius` |
+| `bulk-claims` | Maximum radius when claiming the area around you |
 | `inactivity` | Automatic release of inactive lands |
 | `visualization` | Particle borders |
 | `audit`, `rollback` | What is logged, how long, and rollback limits |
@@ -114,59 +114,35 @@ Players without such a permission use `limits.default-lands` and `limits.default
   `%landclaim_land_role%`, `%landclaim_land_size%`, `%landclaim_land_members%`, `%landclaim_in_land%`, `%landclaim_in_own_land%`,
   `%landclaim_can_build%` and `%landclaim_flag_<flag>%` (for example `%landclaim_flag_pvp%`).
 - **BlueMap** – lands are drawn as areas with holes and owner colours in their own layer (`blue-map.enabled`).
-- **LuckPerms** – used to read the limits and inactivity exemption of offline players (for example for `/claim transfer`).
+- **LuckPerms** – used to read the limits and inactivity exemption of offline players (for example when transferring a land).
 
 ## Auto-updater
 
 LandClaim checks GitHub for new releases every few hours and tells administrators (`landclaim.admin.update`) when they join.
-`/claim admin update` checks immediately.
 
 With `update-checker.auto-download: true` the new jar is downloaded, verified and installed on the next server restart. The
 previous jar is kept in `plugins/LandClaim/update-backups`. Automatic downloads are off by default.
 
 ## Commands
 
-`/claim` can also be written `/land` or `/lands`. Almost everything works from the menu as well: `/claim menu`.
-
-### Claiming
+There are only a few commands; everything else is in the menu.
 
 | Command | Description |
 | --- | --- |
-| `/claim` (`/claim claim`) | Claim the chunk you are standing in |
-| `/unclaim` (`/claim unclaim`) | Release the chunk (asks for confirmation when the land would split) |
-| `/unclaim all` (`/claim unclaim all`) | Release the whole land |
-| `/claim auto` | Claim chunks while walking (toggle) |
-| `/claim radius <1-10>` | Claim a square around you, up to `bulk-claims.max-radius` (default 3); claims as many chunks as fit |
-| `/claim map` (`borders`) | Show the borders with particles (toggle) |
-| `/claim confirm`, `/claim cancel` | Confirm or cancel a pending action |
-| `/claim list` | Your lands and lands you are a member of |
-| `/claim limits` | Your limits and usage |
-
-### Managing lands
-
-| Command | Description |
-| --- | --- |
-| `/claim menu` (`gui`) | Open the management menu |
-| `/claim info` | Information about the land you stand in |
-| `/claim select [land]` | Manage a land from anywhere; without a name the selection is cleared |
-| `/claim rename <name>` | Rename the land |
-| `/claim home [land]`, `/claim sethome` | Teleport to or set the home of a land |
-| `/claim visit [player] [land]` | Visit public lands, also of offline players; without arguments opens the visit menu |
-| `/claim transfer <player>` | Give the land to another player (asks for confirmation) |
-| `/claim flags`, `/claim settings` | Open the flag and settings menus |
+| `/claim` | Claim the chunk you are standing in |
+| `/unclaim [all]` | Release the chunk, or the whole land |
+| `/claim menu` | Manage your lands |
+| `/claim map` | Show the borders with particles (toggle) |
+| `/claim home [land]` | Teleport to your land |
+| `/claim visit [player] [land]` | Visit public lands, also of offline players |
+| `/claim trust <player> [role]` | Add a member to the land you stand in (`member` or `manager`) |
+| `/claim untrust <player>` | Remove a member |
 | `/claim inspect` | Show the history of a block by clicking it (toggle) |
-| `/claim history [page]` | Changes made in the land |
+| `/claim confirm` | Confirm a pending action (the chat message has a button for it) |
+| `/claim help` | List the commands |
 
-### Members
-
-| Command | Description |
-| --- | --- |
-| `/claim trust <player> [role]` (`add`) | Add a member; the role is `member` (default) or `manager` |
-| `/claim untrust <player>` (`remove`) | Remove a member |
-| `/claim members`, `/claim roles` | Open the member and role menus |
-| `/claim ban <player>`, `/claim unban <player>` | Ban a player from the land |
-| `/claim bans` (`banlist`) | List the banned players |
-| `/claim kick <player>` | Send a visitor away |
+The menu (`/claim menu`) covers members and their rights, roles, flags, settings, renaming, setting the home, bans, transferring
+a land, auto claim, claiming the area around you and your limits.
 
 ### Rollback
 
@@ -175,10 +151,8 @@ Requires `landclaim.rollback`; inside your own lands only, anywhere with `landcl
 | Command | Description |
 | --- | --- |
 | `/claim rollback preview <filter>` | Calculate a rollback, e.g. `p:Steve t:2h r:20 land force` |
-| `/claim rollback confirm`, `/claim rollback discard` | Run or drop the preview |
-| `/claim rollback jobs` | Show running and finished jobs |
+| `/claim rollback confirm` | Run the preview |
 | `/claim rollback undo <job>` | Revert a rollback |
-| `/claim rollback cancel <job>` | Stop a running job |
 
 ### Administration
 
@@ -187,15 +161,8 @@ Requires `landclaim.rollback`; inside your own lands only, anywhere with `landcl
 | `/claim admin` | Status of LandClaim |
 | `/claim admin bypass` | Toggle the protection bypass for yourself |
 | `/claim admin reload` | Reload `config.yml` and the languages |
-| `/claim admin unclaim` | Force-release the chunk you stand in |
 | `/claim admin delete` | Delete the land you stand in (asks for confirmation) |
 | `/claim admin transfer <player>` | Transfer a land ignoring limits |
-| `/claim admin limits <player>` | Show the limits and usage of a player |
-| `/claim admin inactive [clean]` | List or release inactive lands |
-| `/claim admin repair` | Check all lands for split or merge errors |
-| `/claim admin update` | Check for updates |
-
-`/claim help [claims|lands|members|history|admin]` shows these lists in the game with clickable commands.
 
 ## Permissions
 

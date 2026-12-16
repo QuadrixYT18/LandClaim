@@ -13,7 +13,6 @@ import de.quadrixyt.landclaim.claim.LandConnectivityService
 import de.quadrixyt.landclaim.claim.LandMergeService
 import de.quadrixyt.landclaim.claim.LandService
 import de.quadrixyt.landclaim.claim.LandSplitService
-import de.quadrixyt.landclaim.claim.Selections
 import de.quadrixyt.landclaim.claim.limit.ClaimLimitService
 import de.quadrixyt.landclaim.command.ClaimCommand
 import de.quadrixyt.landclaim.command.ClaimContext
@@ -211,6 +210,10 @@ class LandClaimPlugin : JavaPlugin() {
             menus = paperMenus,
             teleports = teleports,
             visualizer = visualizer,
+            claims = claims,
+            limits = limits,
+            bulk = bulk,
+            confirmations = confirmations,
             config = config,
         )
         val menus = LandMenus(menuContext)
@@ -218,25 +221,19 @@ class LandClaimPlugin : JavaPlugin() {
             lands = landService,
             claims = claims,
             limits = limits,
-            permissions = permissions,
             actions = actions,
             engine = engine,
             menus = menus,
             visualizer = visualizer,
             rules = rules,
-            bulk = bulk,
             teleports = teleports,
             inspector = inspector,
-            selections = Selections(landService),
-            inactivity = inactivityService,
-            audit = auditService,
             rollback = rollbackService,
             confirmations = confirmations,
             messages = messages,
             replies = replies,
             scheduler = scheduler,
             config = config,
-            updates = updateService,
             reload = ::reload,
             status = ::status,
         )

@@ -155,10 +155,6 @@ class RollbackService(
         )
     }
 
-    fun discard(sender: CommandSender) {
-        messages.send(sender, if (previews.remove(key(sender)) != null) "rollback.discarded" else "rollback.no-preview")
-    }
-
     fun undo(sender: CommandSender, jobId: Long) {
         scheduler.supplyAsync {
             val job = repository.job(jobId) ?: throw RollbackRejection("rollback.unknown-job", mapOf("job" to jobId))
@@ -170,40 +166,6 @@ class RollbackService(
         }.whenComplete { plan, error ->
             if (error != null) return@whenComplete handle(sender, error)
             showPreview(sender, plan)
-        }
-    }
-
-    fun cancel(sender: CommandSender, jobId: Long) {
-        scheduler.supplyAsync {
-            val job = repository.job(jobId) ?: throw RollbackRejection("rollback.unknown-job", mapOf("job" to jobId))
-            checkJobAccess(sender, job)
-            executor.cancel(jobId)
-        }.whenComplete { cancelled, error ->
-            if (error != null) return@whenComplete handle(sender, error)
-            messages.send(sender, if (cancelled) "rollback.cancelling" else "rollback.not-running", "job" to jobId)
-        }
-    }
-
-    fun jobs(sender: CommandSender) {
-        scheduler.supplyAsync { repository.recent(10) }.whenComplete { jobs, error ->
-            if (error != null) return@whenComplete handle(sender, error)
-            val visible = if (isAdmin(sender)) jobs else jobs.filter { it.creator == (sender as? Player)?.uniqueId }
-            if (visible.isEmpty()) {
-                messages.send(sender, "rollback.no-jobs")
-                return@whenComplete
-            }
-            messages.send(sender, "rollback.jobs-header")
-            visible.forEach { job ->
-                messages.send(
-                    sender,
-                    "rollback.job-entry",
-                    mapOf(
-                        "job" to job.id, "kind" to job.kind.name, "status" to job.status.name, "creator" to job.creatorName,
-                        "applied" to job.applied, "skipped" to job.skipped, "failed" to job.failed, "total" to job.total,
-                        "parameters" to job.parameters,
-                    ),
-                )
-            }
         }
     }
 

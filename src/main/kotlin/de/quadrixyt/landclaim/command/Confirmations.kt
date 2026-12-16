@@ -21,8 +21,6 @@ class Confirmations(private val config: () -> LandClaimConfig) {
         return true
     }
 
-    fun cancel(player: UUID): Boolean = pending.remove(player) != null
-
     fun forget(player: UUID) {
         pending.remove(player)
     }

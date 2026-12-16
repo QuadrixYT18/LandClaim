@@ -28,10 +28,55 @@ class LandListMenu(private val context: MenuContext, private val menus: LandMenu
             }
         }
         if (entries.isEmpty()) sheet.set(22, items.icon(locale, Material.COBWEB, "gui.list.empty", "gui.list.empty-lore"))
+        addClaimTools(sheet, player)
         sheet.button(49, items.icon(locale, Material.COMPASS, "gui.main.visit", "gui.main.visit-lore")) { menus.openVisits(it.player) }
         sheet.button(53, items.icon(locale, Material.BARRIER, "gui.close", null), Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE) {
             context.close(it.player)
         }
         sheet.open(player)
+    }
+
+    // limits, claiming while walking and claiming a square around the player
+    private fun addClaimTools(sheet: MenuSheet, player: Player) {
+        val messages = context.messages
+        val items = context.items
+        val locale = sheet.locale
+        val limits = context.limits.limits(player)
+        val usage = context.limits.usage(player.uniqueId)
+        fun limit(value: Int): Any = if (limits.bypass || value < 0) messages.render(locale, "limits.unlimited") else value
+        sheet.set(
+            4,
+            items.icon(
+                locale,
+                Material.PAPER,
+                "gui.list.limits",
+                "gui.list.limits-lore",
+                "lands" to usage.lands,
+                "land-limit" to limit(limits.lands),
+                "chunks" to usage.chunks,
+                "chunk-limit" to limit(limits.chunks),
+            ),
+        )
+        sheet.button(47, items.icon(locale, Material.LEATHER_BOOTS, "gui.list.auto", "gui.list.auto-lore")) { click ->
+            context.close(click.player)
+            messages.send(click.player, if (context.bulk.toggleAuto(click.player)) "auto.enabled" else "auto.disabled")
+        }
+        val max = context.config().bulkClaims.maxRadius
+        sheet.button(51, items.icon(locale, Material.MAP, "gui.list.radius", "gui.list.radius-lore")) { click ->
+            context.close(click.player)
+            claimRadius(click.player, if (click.button == MenuButton.RIGHT) minOf(2, max) else 1)
+        }
+    }
+
+    private fun claimRadius(player: Player, radius: Int) {
+        val messages = context.messages
+        val future = context.bulk.radius(player, radius) { count ->
+            messages.send(player, "radius.started", "size" to radius * 2 + 1, "count" to count)
+        }
+        context.replies.handle(player, future) { summary ->
+            messages.send(player, "radius.done", "claimed" to summary.claimed, "owned" to summary.owned, "foreign" to summary.foreign)
+            if (summary.overLimit > 0) messages.send(player, "radius.over-limit", "count" to summary.overLimit, "limit" to summary.limit)
+            summary.stopped?.let { messages.send(player, "radius.stopped", "reason" to messages.render(player, it)) }
+        }
     }
 }

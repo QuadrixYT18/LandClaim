@@ -1,6 +1,14 @@
 # Changelog
 
 ## 1.0.6
+
+### Fewer commands
+- Kept: `/claim`, `/unclaim [all]`, `/claim menu|map|home|visit|trust|untrust|inspect|confirm|help`,
+  `/claim rollback preview|confirm|undo` and `/claim admin bypass|reload|delete|transfer`.
+- **Removed:** every other subcommand and alias, including `/land` and `/lands`. Members, roles, flags, settings, renaming, the home,
+  bans, transfers, auto claim, radius claims and limits are in `/claim menu`. `kick`, `select`, `history`, `info` and `list` are gone.
+
+### Other
 - Updated to Qavlen 0.6.3.
 - The build uses the Qavlen Gradle plugin for the dependency versions, command processing and shading.
 - Adventure is no longer bundled; Paper provides it. The jar is smaller.

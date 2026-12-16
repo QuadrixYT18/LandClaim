@@ -14,7 +14,7 @@ class SettingsMenu(private val context: MenuContext, private val menus: LandMenu
         val locale = messages.locale(player)
         val title = messages.render(locale, "gui.settings.title", "land" to land.name)
         val sheet = context.sheet(locale, title, 6, items.accent(player, land))
-        val toggles = LandSetting.entries.map { setting ->
+        val toggles = LandSetting.entries.filter { it != LandSetting.PUBLIC_MEMBER_LIST }.map { setting ->
             val value = land.setting(setting)
             val lore = messages.lines(
                 locale,

@@ -43,7 +43,7 @@ data class LandClaimConfig(
     val roles: Map<LandRole, List<LandPermission>> = defaultRoles(),
     val protection: ProtectionSettings = ProtectionSettings(),
     val teleport: TeleportSettings = TeleportSettings(),
-    @Comment("/claim auto and /claim radius.")
+    @Comment("Auto claim and radius claim in /claim menu.")
     val bulkClaims: BulkClaimSettings = BulkClaimSettings(),
     @Comment("Lands of players who have not been online for a long time are released automatically.")
     val inactivity: InactivitySettings = InactivitySettings(),

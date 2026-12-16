@@ -1,5 +1,8 @@
 package de.quadrixyt.landclaim.menu
 
+import de.quadrixyt.landclaim.claim.Actor
+import de.quadrixyt.landclaim.claim.ClaimOutcome
+import de.quadrixyt.landclaim.command.MergeReports
 import de.quadrixyt.landclaim.land.LandFlag
 import org.bukkit.Material
 import org.bukkit.Sound
@@ -58,12 +61,46 @@ class MainMenu(private val context: MenuContext, private val menus: LandMenus) {
             menus.openBans(it.player, landId)
         }
 
+        if (land.owner == player.uniqueId) {
+            sheet.button(40, items.icon(locale, Material.WRITABLE_BOOK, "gui.main.transfer", "gui.main.transfer-lore")) { click ->
+                transfer(click.player, landId)
+            }
+        }
+
         sheet.button(47, items.icon(locale, Material.BOOK, "gui.main.list", "gui.main.list-lore")) { menus.openList(it.player) }
         sheet.button(49, items.icon(locale, Material.BARRIER, "gui.close", null), Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE) {
             context.close(it.player)
         }
         sheet.button(51, items.icon(locale, Material.COMPASS, "gui.main.visit", "gui.main.visit-lore")) { menus.openVisits(it.player) }
         sheet.open(player)
+    }
+
+    private fun transfer(player: Player, landId: UUID) {
+        context.ask(player, "gui.input.player") { name ->
+            val land = context.lands.land(landId) ?: return@ask context.messages.send(player, "land.not-found")
+            val target = context.server.getPlayerExact(name) ?: context.server.getOfflinePlayerIfCached(name)
+                ?: return@ask context.messages.send(player, "player.unknown", "player" to name)
+            val targetName = target.name ?: name
+            context.messages.send(player, "transfer.confirm", "land" to land.name, "player" to targetName)
+            context.messages.send(player, "confirm.hint", "seconds" to context.config().claims.confirmationTimeout.seconds)
+            context.confirmations.request(player.uniqueId) { transferTo(player, landId, target.uniqueId, targetName) }
+        }
+    }
+
+    private fun transferTo(player: Player, landId: UUID, target: UUID, name: String) {
+        context.limits.limits(target).whenComplete { limits, error ->
+            if (error != null) return@whenComplete context.replies.failure(player, error)
+            if (limits == null) return@whenComplete context.messages.send(player, "transfer.target-unknown-limits", "player" to name)
+            val actor = Actor(player.uniqueId, player.name)
+            context.replies.handle(player, context.claims.transfer(actor, landId, target, name, limits, force = false)) { outcome ->
+                if (outcome !is ClaimOutcome.Done) return@handle
+                context.messages.send(player, outcome.key, outcome.placeholders)
+                outcome.report?.let { MergeReports.send(player, context.messages, it) }
+                context.server.getPlayer(target)?.let {
+                    context.messages.send(it, "transfer.received", "land" to (outcome.land?.name ?: ""), "player" to player.name)
+                }
+            }
+        }
     }
 
     fun rename(player: Player, landId: UUID) {
