@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+- Updated to Qavlen 0.6.3.
+- The build uses the Qavlen Gradle plugin for the dependency versions, command processing and shading.
+- Adventure is no longer bundled; Paper provides it. The jar is smaller.
+
 ## 1.0.5
 
 ### Commands

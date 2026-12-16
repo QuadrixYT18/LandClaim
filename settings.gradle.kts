@@ -5,6 +5,10 @@ pluginManagement {
     }
 }
 
+plugins {
+    id("io.github.quadrixyt18.qavlen") version "0.6.3"
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
